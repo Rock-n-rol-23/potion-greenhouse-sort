@@ -324,3 +324,16 @@ describe('Game campaign, daily and ads', () => {
     expect(window.__pgsExportAnalytics().filter(e => e.event === 'interstitial_shown')).toHaveLength(1)
   })
 })
+
+it('does not interrupt a restart with a new tutorial on mixed preview boards', () => {
+  const save=newSave('en')
+  save.level=57
+  const game=new Game(new Local(),save,true)
+  expect(game.screen).toBe('play')
+  move(game,{from:5,to:1})
+  move(game,{from:6,to:3})
+  expect(game.screen).toBe('deadlock')
+  game.act('restart')
+  expect(game.screen).toBe('play')
+  expect(game.board).toEqual(levels[56].flasks)
+})

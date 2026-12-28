@@ -140,7 +140,7 @@ export class Game {
     this.victory=this.revealedAt=-Infinity;this.doubled=this.chestBonus=false
     this.started=now();this.pendingWin=false;this.go('play')
     this.stats.track('level_start',{daily:!!daily})
-    const first=level.mechanics.find(m=>!this.save.seen.includes(m))
+    const first=level.mechanics.find(m=>gen.introduce[m]===level.id&&!this.save.seen.includes(m))
     if(first){this.learned=first;this.open('learn')}
     if(level.id===1)this.stats.track('ftue_step',{step:'first_flask'})
   }
