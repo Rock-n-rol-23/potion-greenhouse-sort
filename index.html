@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#122e35">
+<link rel="icon" href="./favicon.svg">
+<title>Potion Greenhouse</title>
+<style>
+*{box-sizing:border-box}body,html{margin:0;height:100%;overflow:hidden;background:#102735;color:#fff1c4;font:700 24px system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
+canvas{display:block;outline:0}
+#loading{position:absolute;inset:0;display:grid;place-content:center;text-align:center;background:radial-gradient(ellipse,#265951,#102735)}
+img{margin:auto}progress{display:block;margin:20px auto;accent-color:#ffd45a;width:200px;height:10px}
+</style>
+</head>
+<body>
+<div id="loading"><img src="./favicon.svg" alt="" width="86" height="86"><div id="title">Potion Greenhouse</div><progress value="10" max="100"></progress></div>
+<script>if(navigator.language.startsWith('ru')) document.title=document.getElementById('title').textContent='Оранжерея зелий'</script>
+<script type="module" src="./src/main.ts"></script>
+</body></html>

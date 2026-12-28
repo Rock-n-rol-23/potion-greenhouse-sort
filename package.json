@@ -1,0 +1,21 @@
+{
+  "name":"potion-greenhouse-sort",
+  "private":true,
+  "version":"1.0.0",
+  "type":"module",
+  "engines":{"node":">=22.13"},
+  "scripts":{
+    "dev":"vite",
+    "build":"vite build",
+    "preview":"vite preview",
+    "typecheck":"tsc --noEmit",
+    "test":"vitest run tests/unit",
+    "test:solver":"vitest run tests/solver.test.ts",
+    "bot":"node scripts/run.mjs tests/bot.ts",
+    "gen:levels":"node scripts/run.mjs tools/generate-levels.ts",
+    "validate":"node scripts/run.mjs tools/validate-levels.ts",
+    "e2e":"node tests/e2e/play.mjs"
+  },
+  "dependencies":{"pixi.js":"8.24.0"},
+  "devDependencies":{"@types/node":"26.6.12","typescript":"5.9.3","playwright":"1.66.1","vite":"8.4.6","vitest":"5.1.2"}
+}
