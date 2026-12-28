@@ -1,0 +1,6 @@
+{
+  "lift":120,"rise":14,"shake":120,"shakePx":6,
+  "pour":510,"approach":160,"return":115,"angle":75,"defer":150,
+  "reveal":200,"cork":200,"spark":250,"stem":400,"bloom":400,
+  "victory":1500,"pop":300,"fly":600,"grow":900,"transition":260
+}

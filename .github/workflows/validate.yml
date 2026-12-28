@@ -1,0 +1,20 @@
+name: Verify level generation
+on:
+  push:
+    branches: [feature/greenhouse-mvp]
+    paths: ['src/core/**', 'tools/**', 'src/config/levels.json', '.github/workflows/validate.yml']
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npm run gen:levels && git diff --exit-code src/config/levels.json
+      - run: npm run validate && npm run bot

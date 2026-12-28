@@ -1,0 +1,102 @@
+import { balance } from './economy'
+import { meta } from './meta'
+
+export interface SaveData {
+  version: 1
+  level: number // next level, one past the last level after campaign completion
+  seeds: number
+  boosters: typeof balance.startBoosters
+  meta: number
+  familiars: string[]
+  letters: number[]
+  streak: number
+  lastVisitDate: string
+  dailyDoneDate: string
+  seen: string[]
+  settings: { lang: 'ru' | 'en', music: boolean, sound: boolean, symbols: boolean }
+  updatedAt: number
+}
+
+export const SAVE_KEY = 'pgs_save_v1'
+
+export function newSave(lang: 'ru' | 'en'): SaveData {
+  return {
+    version: 1, level: 1, seeds: balance.startSeeds, boosters: { ...balance.startBoosters },
+    meta: 0, familiars: [], letters: [], streak: 0, lastVisitDate: '', dailyDoneDate: '',
+    seen: [], settings: { lang, music: true, sound: true, symbols: false }, updatedAt: 0,
+  }
+}
+
+function count(value: unknown): value is number {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+}
+
+function validDate(value: unknown): value is string {
+  if (value === '') return true
+  return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+    && Number.isFinite(Date.parse(value))
+    && new Date(value).toISOString().slice(0, 10) === value
+}
+
+/** Validate the whole record before comparing local and cloud progress. */
+function decode(input: unknown): SaveData | null {
+  if (!input || typeof input !== 'object') return null
+  const data = input as Partial<Omit<SaveData, 'version'>> & { version?: number }
+  if (!count(data.level) || data.level < 1 || data.level > balance.campaignLevels + 1) return null
+  if (!count(data.seeds)) return null
+
+  // A v0 checkpoint contained only the campaign cursor and the seed balance.
+  if (data.version === 0) {
+    const s = newSave(data.settings?.lang === 'ru' ? 'ru' : 'en')
+    s.level = data.level
+    s.seeds = data.seeds
+    s.letters = meta.letters.filter(l => l.afterLevel < s.level).map(l => l.afterLevel)
+    if (count(data.updatedAt)) s.updatedAt = data.updatedAt
+    return s
+  }
+  const { boosters, settings, seen = [] } = data
+  if (data.version !== 1 || !count(data.updatedAt) || !count(data.streak)
+    || !count(data.meta) || data.meta > meta.steps.length
+    || !validDate(data.lastVisitDate) || !validDate(data.dailyDoneDate)
+    || !boosters || !count(boosters.undo) || !count(boosters.hint) || !count(boosters.extraFlask)
+    || !settings || !['ru', 'en'].includes(settings.lang)
+    || ![settings.music, settings.sound, settings.symbols].every(b => typeof b === 'boolean')
+    || !Array.isArray(seen) || !seen.every(v => typeof v === 'string')
+    || !Array.isArray(data.familiars) || !data.familiars.every(id => meta.familiars.some(f => f.id === id))
+    || !Array.isArray(data.letters) || !data.letters.every(n => meta.letters.some(l => l.afterLevel === n))
+  ) return null
+  return {
+    version: 1, level: data.level, seeds: data.seeds, boosters: { ...boosters },
+    meta: data.meta, familiars: data.familiars.slice(), letters: data.letters.slice(),
+    streak: data.streak, lastVisitDate: data.lastVisitDate, dailyDoneDate: data.dailyDoneDate,
+    seen: seen.slice(), settings: { ...settings }, updatedAt: data.updatedAt,
+  }
+}
+
+export function chooseSave(local: unknown, cloud: unknown): SaveData | null {
+  const a = decode(local)
+  const b = decode(cloud)
+  if (!a || !b) return a ?? b
+  if (a.level !== b.level) return a.level > b.level ? a : b
+  return a.updatedAt >= b.updatedAt ? a : b
+}
+
+export function loadLocal(): SaveData | null {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY)
+    if (raw === null) return null
+    let value: unknown
+    try { value = JSON.parse(raw) } catch { /* back up malformed input too */ }
+    const save = decode(value)
+    if (!save) localStorage.setItem(SAVE_KEY + '_corrupt', raw)
+    return save
+  } catch {
+    // Storage can be denied in an iframe or private browsing.
+    return null
+  }
+}
+
+export function saveLocal(s: SaveData): void {
+  s.updatedAt = Math.max(Date.now(), s.updatedAt + 1)
+  try { localStorage.setItem(SAVE_KEY, JSON.stringify(s)) } catch { /* keep in memory */ }
+}

@@ -1,0 +1,149 @@
+import config from '../config/generation.json'
+import designs from '../config/handcrafted.json'
+import { permute, rng } from './rng'
+import { complete, deadlock, pour } from './rules'
+import { solve } from './solver'
+import type { Difficulty, Flask, Level, Mechanic } from './state'
+
+const { capacity, introduce } = config
+const mechanics = Object.keys(introduce) as Mechanic[]
+export function difficultyFor(id: number): Difficulty {
+  if (id <= config.tutorialCount) return 'tutorial'
+  if (Object.values(introduce).includes(id)) return 'easy'
+  if (id % config.superhardEvery === 0) return 'superhard'
+  return config.wave[(id - config.tutorialCount - 1) % config.wave.length] as Difficulty
+}
+
+export function rangeFor(id: number) {
+  const range = config.ranges.find(r => id <= r.last)
+  if (!range) throw Error('No level band for ' + id)
+  return range
+}
+
+export function earlyTrap(board: Flask[], depth = config.earlyDeadlockDepth): boolean {
+  if (deadlock(board)) return true
+  if (!depth) return false
+  for (let i = 0; i < board.length; i++) {
+    for (let j = 0; j < board.length; j++) {
+      const next = pour(board, i, j)
+      if (next !== board && earlyTrap(next, depth - 1)) return true
+    }
+  }
+  return false
+}
+
+function flask(layers: number[] = []): Flask {
+  return { capacity, layers }
+}
+
+function hide(f: Flask, depth: number) {
+  f.hidden ??= f.layers.map(() => false)
+  f.hidden[depth] = true
+}
+
+function handcrafted(id: number) {
+  const design = designs[id - 1]
+  const board = design.layers.map(layers => flask([...layers]))
+  for (const [index, depth] of design.conceal ?? []) hide(board[index], depth)
+  return board
+}
+
+function indices(n: number): number[] {
+  return Array.from({ length: n }, (_, i) => i)
+}
+
+/** Inverse pour. The destination need not match; quantity is chosen by the generator. */
+function transfer(from: Flask, to: Flask, n: number) {
+  to.layers.push(...from.layers.splice(-n))
+}
+
+/**
+ * Rotate upper bands through an empty flask, leaving an increasing number
+ * of bottom layers undisturbed. Each rotation creates at most n new runs.
+ */
+function scramble(colors: number[], empty: number, cuts: number, random: () => number) {
+  const n = colors.length
+  const board = colors.map(color => flask(Array(capacity).fill(color)))
+  const work = flask()
+  const active = permute(indices(n * (capacity - 2)), random).slice(0, cuts - n)
+  const firstCut = Math.floor(random() * (capacity - 1))
+  let pass = 0
+  for (let depth = 0; depth < capacity - 1; depth++) {
+    const order = permute(indices(n), random)
+    const subset = depth === firstCut ? order : order.filter(i => active.includes(pass * n + i))
+    if (depth !== firstCut) pass++
+    if (subset.length < 2) continue
+    const k = capacity - depth - 1
+    transfer(board[subset[0]], work, k)
+    for (let i = 1; i < subset.length; i++) transfer(board[subset[i]], board[subset[i - 1]], k)
+    transfer(work, board[subset[subset.length - 1]], k)
+  }
+  return board.concat(indices(empty).map(() => flask()))
+}
+
+function candidate(id: number, difficulty: Difficulty, random: () => number) {
+  const range = rangeFor(id)
+  const int = (min: number, max: number) => min + Math.floor(random() * (max - min + 1))
+  const tough = difficulty === 'hard' || difficulty === 'superhard'
+  const n = tough ? range.colors[1] : int(range.colors[0], range.colors[1])
+  const empty = difficulty === 'hard' || (difficulty === 'superhard' && random() < 0.5)
+    ? range.empty[0] : range.empty[1]
+  const colors = permute(indices(config.paletteSize).map(i => i + 1), random).slice(0, n)
+  const [min, max] = config.moves[difficulty]
+  const cuts = Math.min(n * (capacity - 1), int(Math.max(n, min), max))
+  const board = scramble(colors, empty, cuts, random)
+  const indicesByChance = permute(indices(n), random)
+  const obstacles = mechanics.filter(m =>
+    id === introduce[m] || id === config.allMechanicsLevel ||
+    (!Object.values(introduce).includes(id) && id > introduce[m] &&
+      random() < config.mechanicProbability[tough ? 'tough' : 'standard'])
+  )
+  if (!obstacles.length) obstacles.push('hidden')
+  for (const m of obstacles) {
+    const i = indicesByChance.pop()!
+    if (m === 'hidden') {
+      const spots = board.flatMap((f, index) => f.layers.flatMap((color, k) =>
+        k + 1 < capacity && color !== f.layers[k + 1] ? [[index, k]] : []
+      ))
+      for (const [index, k] of permute(spots, random).slice(0, int(1, tough ? n : Math.ceil(n / 2)))) {
+        hide(board[index], k)
+      }
+    }
+    if (m === 'curtain') {
+      const available = colors.filter(c => !board[i].layers.includes(c))
+      board[i].curtain = available[int(0, available.length - 1)]
+    }
+    if (m === 'frozen') board[i].frozen = true
+    if (m === 'fixedColor') {
+      const movable = board.filter(f => f.layers.length && !f.curtain && !f.frozen)
+      board[n].fixedColor = movable[int(0, movable.length - 1)].layers[capacity - 1]
+    }
+  }
+  return permute(board, random)
+}
+
+export function generate(id: number): Level {
+  const seed = config.seedBase + id
+  const random = rng(seed)
+  const difficulty = difficultyFor(id)
+  const manual = id <= designs.length
+  const [min, max] = config.moves[difficulty]
+  for (let attempt = 0; attempt < (manual ? 1 : config.maxCandidates); attempt++) {
+    const board = manual ? handcrafted(id) : candidate(id, difficulty, random)
+    if (board.some(complete)) continue
+    if (id <= config.earlyDeadlockCheckThrough && earlyTrap(board)) continue
+    const path = solve(board, config.candidateBudget, 'astar')
+    if (!path || path.length < min || path.length > max) continue
+    if (Object.values(introduce).includes(id) && path.length > config.onboardingMaxMoves) continue
+    if (Object.values(introduce).some(n => Math.abs(id - n) === 1) && path.length <= config.onboardingMaxMoves) continue
+    // Independently certify the accepted candidate by breadth-first search.
+    const shortest = solve(board, config.stateLimit, 'bfs')
+    if (!shortest || shortest.length !== path.length) continue
+    return {
+      id, seed, difficulty, handcrafted: manual,
+      mechanics: mechanics.filter(m => board.some(f => !!f[m])),
+      flasks: board, solutionLength: path.length, par: path.length + config.parAllowance
+    }
+  }
+  throw Error('Could not verify level ' + id + ' (' + difficulty + ')')
+}

@@ -1,0 +1,15 @@
+{
+  "campaignLevels": 72,
+  "startSeeds": 0,
+  "startBoosters": { "undo": 3, "hint": 2, "extraFlask": 1 },
+  "boosterCostSeeds": { "undo": 2, "hint": 3, "extraFlask": 5 },
+  "seedsPerWin": { "easy": 1, "medium": 1, "hard": 2, "superhard": 3, "tutorial": 1 },
+  "noBoosterBonus": 1,
+  "extraFlaskMaxPerLevel": 2,
+  "chestEveryLevels": 5,
+  "chestSeeds": 2,
+  "chestBoosters": ["hint", "extraFlask", "undo"],
+  "dailyUnlockLevel": 10,
+  "dailySeeds": 5,
+  "dailyTemplates": [8, 9, 10, 11, 12, 13, 14, 15, 16, 17]
+}

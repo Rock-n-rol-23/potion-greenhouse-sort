@@ -1,0 +1,16 @@
+{
+  "interstitialMinLevel": 6,
+  "interstitialMinSessionSec": 180,
+  "interstitialCooldownSec": 120,
+  "interstitialAfterRewardedSec": 60,
+  "rewardedLimits": {
+    "extraFlaskPerLevel": 2,
+    "boosterPerSessionPerType": 3,
+    "winPerLevel": 1,
+    "dailyPerDay": 1,
+    "bonusPerChest": 1
+  },
+  "demoSec": 3,
+  "loadTimeoutSec": 8,
+  "playbackTimeoutSec": 120
+}

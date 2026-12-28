@@ -1,0 +1,33 @@
+{
+  "levels": 72,
+  "seedBase": 1000,
+  "capacity": 4,
+  "parAllowance": 3,
+  "stateLimit": 2000000,
+  "maxShuffleAttempts": 20,
+  "maxCandidates": 1000,
+  "onboardingMaxMoves": 10,
+  "allMechanicsLevel": 68,
+  "paletteSize": 12,
+  "mechanicProbability": { "standard": 0.4, "tough": 0.68 },
+  "candidateBudget": 8000,
+  "earlyDeadlockCheckThrough": 20,
+  "earlyDeadlockDepth": 2,
+  "tutorialCount": 5,
+  "wave": ["easy", "easy", "medium", "easy", "hard"],
+  "superhardEvery": 10,
+  "introduce": { "hidden": 8, "curtain": 18, "frozen": 32, "fixedColor": 46 },
+  "moves": {
+    "tutorial": [1, 8], "easy": [8, 16], "medium": [14, 24], "hard": [20, 32], "superhard": [26, 40]
+  },
+  "ranges": [
+    { "last": 1, "flasks": [2, 2], "colors": [1, 1], "empty": [0, 0] },
+    { "last": 2, "flasks": [3, 3], "colors": [2, 2], "empty": [0, 1] },
+    { "last": 5, "flasks": [4, 6], "colors": [3, 4], "empty": [1, 2] },
+    { "last": 7, "flasks": [6, 7], "colors": [4, 5], "empty": [2, 2] },
+    { "last": 17, "flasks": [7, 9], "colors": [5, 7], "empty": [2, 2] },
+    { "last": 31, "flasks": [8, 10], "colors": [6, 8], "empty": [1, 2] },
+    { "last": 45, "flasks": [9, 11], "colors": [7, 9], "empty": [1, 2] },
+    { "last": 72, "flasks": [10, 13], "colors": [8, 10], "empty": [1, 2] }
+  ]
+}

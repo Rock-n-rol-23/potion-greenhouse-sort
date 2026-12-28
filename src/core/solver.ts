@@ -1,0 +1,110 @@
+import config from '../config/generation.json'
+import { neighbours } from './mechanics'
+import { permute } from './rng'
+import { canSelect, complete, pour, won } from './rules'
+import type { Flask, Move } from './state'
+
+// Three UTF-16 units per flask, with fixed widths so sorted keys are unambiguous.
+// Ice makes positions significant only for itself and its immediate neighbours.
+export function canonical(board: Flask[]): string {
+  let pinned = 0
+  for (let i = 0; i < board.length; i++) {
+    if (board[i].frozen) {
+      pinned |= 1 << i
+      for (const j of neighbours(board.length, i)) pinned |= 1 << j
+    }
+  }
+  const parts: string[] = []
+  for (let i = 0; i < board.length; i++) {
+    const f = board[i]
+    let value = 0
+    for (let k = 0; k < f.layers.length; k++) {
+      value = (value << 5) | f.layers[k] | (f.hidden?.[k] ? 16 : 0)
+    }
+    const position = (pinned & (1 << i)) ? i + 1 : 0
+    parts.push(String.fromCharCode(
+      (position << 12) | (f.capacity << 9) | (+!!f.frozen << 8) | ((f.curtain || 0) << 4) | (f.fixedColor || 0),
+      value >>> 10, value & 1023
+    ))
+  }
+  return parts.sort().join('')
+}
+
+/**
+ * For four layers of each colour, the goal has one contiguous run per colour.
+ * A move removes at most one run. Each missing base colour also needs a move
+ * into an empty flask, which cannot remove a run. Hidden layers only make this
+ * estimate more conservative. Use a zero heuristic for other volume profiles.
+ */
+function estimate(board: Flask[], colors: number): number {
+  let runs = 0, bases = 0, missing = colors
+  for (const { layers } of board) {
+    if (!layers.length) continue
+    const bottom = 1 << layers[0]
+    if (!(bases & bottom)) { bases |= bottom; missing-- }
+    runs++
+    for (let i = 1; i < layers.length; i++) if (layers[i] !== layers[i - 1]) runs++
+  }
+  return runs - colors + missing
+}
+
+type Node = { board: Flask[]; path: Move[]; key: string }
+export function solve(
+  start: Flask[], limit = config.stateLimit, mode: 'bfs' | 'astar' = start.length < 7 ? 'bfs' : 'astar'
+): Move[] | null {
+  const volumes = new Map<number, number>()
+  for (const f of start) for (const c of f.layers) volumes.set(c, (volumes.get(c) ?? 0) + 1)
+  const standard = start.every(f => f.capacity === config.capacity)
+    && [...volumes.values()].every(n => n === config.capacity)
+  const h = mode === 'bfs' || !standard ? () => 0 : (b: Flask[]) => estimate(b, volumes.size)
+
+  // Buckets are exact integer f-scores. With h=0 these are BFS frontiers.
+  const buckets: Node[][] = []
+  const key = canonical(start)
+  const best = new Map([[key, 0]])
+  let priority = h(start)
+  buckets[priority] = [{ board: start, path: [], key }]
+  while (priority < buckets.length) {
+    const node = buckets[priority]?.pop()
+    if (!node) { priority++; continue }
+    const { board, path } = node
+    if (path.length !== best.get(node.key)) continue
+    if (won(board)) return path
+    const cost = path.length + 1
+    for (let from = 0; from < board.length; from++) {
+      if (!canSelect(board[from])) continue
+      for (let to = 0; to < board.length; to++) {
+        const next = pour(board, from, to)
+        if (next === board) continue
+        const nextKey = canonical(next)
+        if ((best.get(nextKey) ?? Infinity) <= cost) continue
+        if (best.size >= limit) return null
+        best.set(nextKey, cost)
+        const score = cost + h(next)
+        const bucket = buckets[score] ??= []
+        bucket.push({ board: next, path: path.concat({ from, to }), key: nextKey })
+        priority = Math.min(priority, score)
+      }
+    }
+  }
+  return null
+}
+
+/** Shuffle the unfinished potion only. Preserve sealed flasks, locks and slot marks. */
+export function shuffle(board: Flask[], random = Math.random): Flask[] {
+  const pool = board.flatMap(f => complete(f) || f.fixedColor ? [] : f.layers)
+  for (let attempt = 0; attempt < config.maxShuffleAttempts; attempt++) {
+    const mixed = permute(pool, random)
+    let start = 0
+    const next = board.map(f => {
+      if (complete(f) || f.fixedColor) return f
+      const layers = mixed.slice(start, start + f.layers.length)
+      start += layers.length
+      return { ...f, layers }
+    })
+    if (next.some((f, i) => complete(f) && !complete(board[i]))) continue
+    if (canonical(board) === canonical(next)) continue
+    if (solve(next, config.candidateBudget)) return next
+  }
+  return board
+}

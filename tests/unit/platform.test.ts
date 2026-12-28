@@ -1,0 +1,222 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { newSave, SAVE_KEY } from '../../src/core/save'
+import { adResult, hostAudio } from '../../src/platform/adapter'
+import { detect } from '../../src/platform/detect'
+import { Ads } from '../../src/services/ads'
+import { Analytics } from '../../src/services/analytics'
+import config from '../../src/config/ads.json'
+
+beforeEach(() => {
+  vi.useFakeTimers()
+  const location = { search: '', hostname: 'example.github.io' }
+  vi.stubGlobal('location', location)
+  vi.stubGlobal('window', { location })
+  vi.stubGlobal('navigator', { language: 'en-US' })
+  vi.stubEnv('VITE_PLATFORM', '')
+})
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllEnvs()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+describe('Platform adapters', () => {
+  it('selects a platform without contacting a network on Pages', async () => {
+    for (const id of ['local', 'poki', 'crazygames', 'yandex']) {
+      vi.stubEnv('VITE_PLATFORM', id)
+      location.search = '?platform=' + id
+      const sdk = detect()
+      expect(sdk.id).toBe(id)
+      await sdk.init()
+      expect(sdk.getLang()).toBe('en')
+      expect(await sdk.showRewarded()).toBe(false)
+      expect(await sdk.showInterstitial()).toBe(false)
+      expect(sdk.purchasesEnabled).toBe(false)
+    }
+  })
+
+  it('forwards Poki events and distinguishes an ad skip from playback', async () => {
+    const poki = window.PokiSDK = {
+      init: vi.fn(async () => {}), gameLoadingFinished: vi.fn(),
+      gameplayStart: vi.fn(), gameplayStop: vi.fn(),
+      commercialBreak: vi.fn(async (_start: () => void) => {}),
+      rewardedBreak: vi.fn(async () => false)
+    }
+    const sdk = detect()
+    expect(sdk.id).toBe('poki')
+    await sdk.init()
+    sdk.loadingFinished()
+    sdk.gameplayStart()
+    sdk.gameplayStop()
+    expect(poki.gameLoadingFinished).toHaveBeenCalledOnce()
+    expect(poki.gameplayStart).toHaveBeenCalledOnce()
+    expect(poki.gameplayStop).toHaveBeenCalledOnce()
+    expect(await sdk.showInterstitial()).toBe(false)
+    poki.commercialBreak.mockImplementationOnce(async start => start())
+    expect(await sdk.showInterstitial()).toBe(true)
+    expect(await sdk.showRewarded()).toBe(false)
+    poki.rewardedBreak.mockResolvedValueOnce(true)
+    expect(await sdk.showRewarded()).toBe(true)
+    location.search = '?platform=local'
+    expect(detect().id).toBe('local')
+  })
+
+  it('handles CrazyGames audio policy, language, ad errors and completion', async () => {
+    window.CrazyGames = { SDK: {
+      init: async () => {},
+      game: {
+        loadingStart: vi.fn(), loadingStop: vi.fn(), gameplayStart: vi.fn(),
+        gameplayStop: vi.fn(), settings: { muteAudio: true }
+      },
+      user: { systemInfo: { locale: 'ru-RU' } },
+      ad: { requestAd: (type, callbacks) => {
+        callbacks.adStarted()
+        if (type === 'midgame') callbacks.adError()
+        callbacks.adFinished()
+      } }
+    } }
+    const sdk = detect()
+    expect(sdk.id).toBe('crazygames')
+    await sdk.init()
+    expect(hostAudio.muted).toBe(true)
+    hostAudio.set(false)
+    expect(sdk.getLang()).toBe('ru')
+    expect(await sdk.showInterstitial()).toBe(false)
+    expect(await sdk.showRewarded()).toBe(true)
+  })
+
+  it('grants Yandex rewards only on onRewarded, coalesces saves in order', async () => {
+    const save = newSave('ru')
+    const player = {
+      getData: vi.fn(async () => ({ [SAVE_KEY]: save })),
+      setData: vi.fn(async () => {})
+    }
+    let watched = false
+    window.YaGames = { init: async () => ({
+      environment: { i18n: { lang: 'ru' } }, getPlayer: async () => player,
+      adv: {
+        showFullscreenAdv: ({ callbacks }) => callbacks.onClose(false),
+        showRewardedVideo: ({ callbacks }) => {
+          callbacks.onOpen()
+          if (watched) callbacks.onRewarded?.()
+          callbacks.onClose(true)
+        }
+      }
+    }) }
+    const sdk = detect()
+    expect(sdk.id).toBe('yandex')
+    await sdk.init()
+    expect(sdk.getLang()).toBe('ru')
+    expect(await sdk.showRewarded()).toBe(false)
+    watched = true
+    expect(await sdk.showRewarded()).toBe(true)
+    expect(await sdk.showInterstitial()).toBe(false)
+    expect(await sdk.loadData()).toEqual(save)
+    await sdk.saveData(save)
+    const p1 = sdk.saveData({ ...save, level: 2 })
+    const p2 = sdk.saveData({ ...save, level: 3 })
+    await vi.advanceTimersByTimeAsync(3200)
+    await Promise.all([p1, p2])
+    expect(player.setData).toHaveBeenCalledTimes(2)
+    expect(player.setData).toHaveBeenLastCalledWith({ [SAVE_KEY]: { ...save, level: 3 } }, true)
+  })
+
+  it('recovers from unsupported SDKs and hung ad requests', async () => {
+    const pending = adResult(() => {})
+    await vi.advanceTimersByTimeAsync(config.loadTimeoutSec * 1000)
+    expect(await pending).toBe(false)
+    expect(await adResult(() => Promise.reject(new Error('ad skipped')))).toBe(false)
+    expect(await adResult(() => { throw new Error('blocked') })).toBe(false)
+  })
+})
+
+describe('Ad pacing', () => {
+  beforeEach(() => { location.search = '?demo=1' })
+
+  it('checks minimum level, session time, active gameplay time and last reward', async () => {
+    const overlay = vi.fn(async () => true)
+    const ads = new Ads(detect(), overlay)
+    ads.setPlaying(true)
+    vi.advanceTimersByTime(179999)
+    expect(await ads.interstitial(6)).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(await ads.interstitial(5)).toBe(false)
+    expect(await ads.interstitial(6)).toBe(true)
+    ads.setPlaying(false)
+    vi.advanceTimersByTime(180000)
+    expect(await ads.interstitial(7)).toBe(false)
+    ads.setPlaying(true)
+    vi.advanceTimersByTime(119999)
+    expect(await ads.interstitial(8)).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(await ads.reward('hint')).toBe(true)
+    vi.advanceTimersByTime(59999)
+    expect(await ads.interstitial(9)).toBe(false)
+    vi.advanceTimersByTime(1)
+    expect(await ads.interstitial(9)).toBe(true)
+    expect(overlay.mock.calls).toEqual([[false], [true], [false]])
+  })
+
+  it('limits all five placements and never charges a skipped ad', async () => {
+    const overlay = vi.fn(async () => true)
+    const ads = new Ads(detect(), overlay)
+    overlay.mockResolvedValueOnce(false)
+    expect(await ads.reward('win', 1)).toBe(false)
+    for (const type of ['win', 'daily', 'chest'] as const) {
+      expect(await ads.reward(type, 1)).toBe(true)
+      expect(await ads.reward(type, 1)).toBe(false)
+      expect(await ads.reward(type, 2)).toBe(true)
+    }
+    expect(await ads.reward('deadlock', 2)).toBe(true)
+    expect(await ads.reward('deadlock', 2)).toBe(true)
+    expect(await ads.reward('deadlock', 2)).toBe(false)
+    expect(await ads.reward('deadlock', 3)).toBe(true)
+    for (const type of ['hint', 'undo', 'extraFlask'] as const) {
+      for (let i = 0; i < 3; i++) expect(await ads.reward(type, i)).toBe(true)
+      expect(await ads.reward(type, 4)).toBe(false)
+    }
+  })
+
+  it('rejects a second request during playback and recovers from overlay errors', async () => {
+    const overlay = vi.fn(async () => true)
+    const ads = new Ads(detect(), overlay)
+    overlay.mockRejectedValueOnce(new Error('blocked'))
+    const first = ads.reward('hint')
+    expect(ads.canReward('undo')).toBe(false)
+    expect(await first).toBe(false)
+    expect(await ads.reward('undo')).toBe(true)
+    location.search = ''
+    expect(new Ads(detect(), overlay).available).toBe(false)
+  })
+})
+
+describe('Analytics', () => {
+  const context = () => ({ level: 8, difficulty: 'easy', duration_ms: 42, moves: 1, boosters_used: 0 })
+
+  it('retains the latest 500 events, including across reloads', () => {
+    let raw = 'invalid'
+    vi.stubGlobal('localStorage', {
+      getItem: () => raw, setItem: (_key: string, value: string) => { raw = value }
+    })
+    const analytics = new Analytics('local', context)
+    for (let i = 0; i < 505; i++) analytics.track('level_start', { i })
+    new Analytics('local', context)
+    const events = window.__pgsExportAnalytics()
+    expect(events).toHaveLength(500)
+    expect(events[0]).toMatchObject({ i: 5, event: 'level_start', platform: 'local', ...context() })
+    events.pop()
+    expect(window.__pgsExportAnalytics()).toHaveLength(500)
+  })
+
+  it('continues in memory and forbids external tracking on Poki', () => {
+    vi.stubEnv('VITE_METRIKA_ID', '123')
+    vi.stubEnv('VITE_ALLOW_METRIKA', '1')
+    window.ym = vi.fn()
+    new Analytics('poki', context).track('session_start')
+    expect(window.__pgsExportAnalytics()).toHaveLength(1)
+    expect(window.ym).not.toHaveBeenCalled()
+    new Analytics('yandex', context).track('session_start')
+    expect(window.ym).toHaveBeenCalledOnce()
+  })
+})
