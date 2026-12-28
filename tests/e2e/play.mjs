@@ -14,7 +14,7 @@ try {
     server = await preview({ preview: { host: '127.0.0.1', port: 4187, open: false } })
     url = server.resolvedUrls.local[0]
   }
-  browser = await chromium.launch({ args: ['--enable-unsafe-swiftshader'] })
+  browser = await chromium.launch({ channel: process.env.PGS_CHANNEL, args: ['--enable-unsafe-swiftshader'] })
   for (const [width, height] of [[375, 667], [1440, 900]]) {
     const viewport = { width, height }
     console.log('Checking', viewport)

@@ -2,6 +2,7 @@ import type { PlatformAdapter } from './platform/adapter'
 import { type SaveData, saveLocal } from './core/save'
 import { type Level, type Flask, type Mechanic, type Move } from './core/state'
 import { amount, canSelect, pour, won, deadlock, complete } from './core/rules'
+import { unlock } from './core/mechanics'
 import { solve, shuffle } from './core/solver'
 import { balance, buyBooster, grantBooster, useBooster, winCampaign, type Booster, type WinReward } from './core/economy'
 import { grow, meta } from './core/meta'
@@ -164,6 +165,7 @@ export class Game {
     } else {this.shake=i;this.shakenAt=t}
   }
   tick(t:number){
+    if(this.hostPaused&&!this.demoDone)return
     const p=this.pouring
     if(p&&!p.sound&&t-p.start>=motion.approach){this.audio.pour();p.sound=true}
     if(p&&t-p.start>=motion.pour)this.finishPour(p,t)
@@ -202,9 +204,15 @@ export class Game {
   }
   private addExtra(){
     this.extra++
-    this.board=[...this.board,{capacity:gen.capacity,layers:[]}]
+    const expand=(board:Flask[])=>{
+      const next=[...board,{capacity:gen.capacity,layers:[]}]
+      // New rows can put an ice flask next to an already finished potion.
+      next.forEach((f,i)=>{if(complete(f))unlock(next,i)})
+      return next
+    }
+    this.board=expand(this.board)
     // Keep the purchased space through undo, including snapshots taken before the purchase.
-    this.history=this.history.map(s=>({...s,board:[...s.board,{capacity:gen.capacity,layers:[]}]}))
+    this.history=this.history.map(s=>({...s,board:expand(s.board)}))
   }
   private boost(key:Booster,free=false){
     if(key==='undo'&&!this.canUndo){this.say('Пока нечего отменять','No moves to undo');return}

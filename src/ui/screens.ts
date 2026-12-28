@@ -19,7 +19,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
   const panel=(title:string,height:number)=>new Panel(c,buttons,w,h,height,title,elapsed)
   const back=tr('Назад','Back'),home=tr('На главную','Home')
   const growTitle=tr('Оранжерея','Greenhouse'),settings=tr('Настройки','Settings')
-  const daily=tr('Зелье дня','Daily brew'),seeds=tr('семян','seeds')
+  const daily=tr('Зелье дня','Daily brew'),priceLabel=(n:number)=>n+' '+tr(n<5?'семени':'семян','seeds')
   const cost=meta.steps[s.meta]?.costSeeds,day=(s.streak-1)%meta.streakRewards.length
   const ok=tr('Понятно','Got it'),restart=tr('Заново','Restart')
   const dailyOpen=s.level>=balance.dailyUnlockLevel
@@ -36,7 +36,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.text(coinText,245,16,teal,107,800,-50)
       p.text(growTitle+'  '+s.meta+'/'+meta.steps.length,245,15,teal,142,800,69)
       p.button('play',g.atEnd?tr('Повторить финал','Replay finale'):tr('Играть  ·  Уровень ','Play  ·  Level ')+s.level,295)
-      p.button('garden',growTitle+(cost&&s.seeds>=cost?'  +':''),355,'gold')
+      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить оранжерею','Grow the garden'):growTitle,355,'gold')
       p.button('streak',streak,414,'paper',-73,134)
       p.button('daily',dailyText,414,'paper',73,134)
       p.button('letter',tr('Письма','Letters')+'  '+s.letters.length,472,s.letters.length?'paper':'muted',-73,134)
@@ -80,7 +80,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.text(tr('Шаг ','Step ')+s.meta+' / '+meta.steps.length,274,15,teal,115,800,-89)
       for(let j=0;j<8;j++)oval(c,4+18*j,274,6,6,s.meta>j+(g.zone-1)*8?'#64be57':'#debd82','#8f613c',1.2)
       if(next&&next.zone===g.zone){
-        p.button('grow',name(next)+'  ·  '+cost+' '+seeds,317,s.seeds>=cost?'green':'muted')
+        p.button('grow',name(next)+'  ·  '+priceLabel(cost),317,s.seeds>=cost?'green':'muted')
       }else if(g.zone===1){
         p.button('zone',tr('Перейти в лунный сад','Visit Moon Garden'),317)
       }else p.text(tr('Все растения расцвели!','Your garden is in full bloom!'),317,17,teal)
@@ -104,7 +104,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
     }
     case 'win':{
       const canDouble=g.canDouble(),extra=g.reward.chest||g.reward.letter
-      const height=402+(canDouble?58:0)+(extra?58:0)
+      const height=418+(canDouble?58:0)+(extra?58:0)
       const p=panel(g.daily?tr('Зелье готово!','Brew complete!'):g.atEnd?tr('Сад расцвёл!','Garden complete!'):tr('Оранжерея ожила!','The garden blooms!'),height)
       for(let i=0;i<12;i++){
         const a=i*tau/12+t*.00025
@@ -125,7 +125,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
         p.button(g.reward.chest?'chest':'letter',g.reward.chest?tr('Открыть сундук','Open chest'):letterTitle,y,'gold')
         y+=58
       }
-      p.button('garden',growTitle+(cost&&s.seeds>=cost?'  +':''),y,'blue')
+      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить оранжерею','Grow the garden'):growTitle,y,'blue')
       if(canDouble){y+=58;p.button('double','×2  '+adLabel,y,'gold')}
       y+=58;p.button('next',g.daily||g.atEnd||g.level.id===3?home:tr('Дальше','Next'),y)
       p.end()
@@ -166,7 +166,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       const price=balance.boosterCostSeeds[g.offer],show=g.ads.canReward(g.offer)
       const p=panel(boost(g.offer),show?344:286)
       p.text(tr('В запасе ','You have ')+coinText,111,17,teal)
-      p.button('buy',tr('Купить за ','Buy for ')+price+' '+seeds,173,s.seeds>=price?'green':'muted')
+      p.button('buy',tr('Купить за ','Buy for ')+price+' '+tr(price<5?'семени':'семян','seeds'),173,s.seeds>=price?'green':'muted')
       if(show)p.button('refill','+1  '+adLabel,231,'gold')
       p.button('close',back,show?289:231,'blue')
       p.end();break

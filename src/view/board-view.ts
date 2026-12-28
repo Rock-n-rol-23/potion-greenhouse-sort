@@ -109,7 +109,7 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     plant(c,plants[i],potY-1,potScale,palette[id],done?clamp(elapsed/(motion.stem+motion.bloom)):0,wave)
     sparkles(c,plants[i],potY-64*potScale,elapsed/(motion.stem+motion.bloom))
   }
-  for(const s of shelves)shelf(c,s.x,s.y,s.w)
+  for(const s of shelves)shelf(c,s.x,s.y,s.w,shelves.length===3)
   const passed=p?t-p.start:0
   const progress=clamp((passed-motion.approach)/(motion.pour-motion.approach-motion.return))
   for(let i=0;i<spots.length;i++){

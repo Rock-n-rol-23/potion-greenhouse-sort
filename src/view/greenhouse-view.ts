@@ -84,9 +84,9 @@ export function scenery(c:Ctx,w:number,h:number){
     c.save();c.translate(cx,0);c.scale(side,1)
     const lx=big?Math.min(w*.395,radius*.92):w*.446
     for(let i=0;i<w/2-76;i+=24){
-      const x=cx-i
+      const x=cx-i+rnd()*7
       if(x<radius*.61&&big)break
-      if(i<65||big)vine(c,x,-10,(.09+rnd()*.19)*h,big?34:19)
+      if(i<65||big)vine(c,x,-10,(.06+rnd()*.21)*h,big?20+14*rnd():19)
     }
     if(big){
       for(let i=0;i<3;i++){
@@ -97,12 +97,12 @@ export function scenery(c:Ctx,w:number,h:number){
     }
     lantern(c,lx,h*(side>0?.27:.235),big?1.32:.72)
     for(let j=0;j<(big?4:2);j++){
-      for(let i=0;i<(big?29:13);i++){
-        const x=cx-rnd()*(big?Math.max(80,cx-277):w*.084)
+      for(let i=0;i<(big?42:13);i++){
+        const x=cx-rnd()*(big?Math.max(63,cx-313):w*.084)
         const y=h*(.5+.18*j)+rnd()*.195*h
-        const base=big?110:45
+        const base=big?77:45
         leaf(c,x,y,rnd()*2.5-1.55,base*(.57+rnd()*.93),j>1?'#071f2c':'#0e383b',['#336752','#1f5351','#346d5b','#527c46'][i%4])
-        if(i%7===0)flower(c,x-7,y-15,rnd()*8+4,j%2?'#df9a46':'#a57aba',5)
+        if(i%5===0)flower(c,x-7,y-15,rnd()*(big?17:8)+4,j%2?'#df9a46':'#a57aba',5)
       }
     }
     c.restore()
@@ -113,7 +113,7 @@ export function scenery(c:Ctx,w:number,h:number){
     const inner=big?226:Math.min(155,w*.39)
     for(let i=0;i<75;i++){
       const x=inner+(cx-inner+25)*rnd(),y=20-rnd()*(big?75:20)
-      const sz=(big?65:32)+rnd()*Math.min(115,(x-inner)*.83+14)
+      const sz=(big?65:32)+rnd()*Math.min(82,(x-inner)*.65+14)
       leaf(c,x,y,-rnd()*1.7,sz,'#091e2d',['#15474a','#216053','#407a50','#245d4e'][i%4])
       if(i%9===0)flower(c,x,y-sz*.58,sz*.136,['#feaf43','#ff7799','#9671ca','#fc8655'][i%4],5)
     }
