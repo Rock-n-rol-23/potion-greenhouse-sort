@@ -1,0 +1,348 @@
+import type { PlatformAdapter } from './platform/adapter'
+import { type SaveData, saveLocal } from './core/save'
+import { type Level, type Flask, type Mechanic, type Move } from './core/state'
+import { amount, canSelect, pour, won, deadlock, complete } from './core/rules'
+import { solve, shuffle } from './core/solver'
+import { balance, buyBooster, grantBooster, useBooster, winCampaign, type Booster, type WinReward } from './core/economy'
+import { grow, meta } from './core/meta'
+import { canDaily, dailyLevel, today, visit, winDaily } from './core/daily'
+import { Ads, type Placement } from './services/ads'
+import { Analytics } from './services/analytics'
+import { AudioEngine } from './services/audio'
+import pack from './config/levels.json'
+import adConfig from './config/ads.json'
+import gen from './config/generation.json'
+import motion from './config/motion.json'
+import type { Buttons } from './view/layout'
+
+export const levels = pack.levels as Level[]
+export type Screen = 'play'|'pause'|'home'|'garden'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'shop'|'ad'|'store'
+type Pouring = Move & {start:number, next:Flask[], count:number, sound:boolean}
+type Snapshot = {board:Flask[],moves:number}
+export const boosters:Booster[] = ['undo','hint','extraFlask']
+const now=()=>performance.now()
+
+export class Game {
+  screen:Screen='play'
+  private stack:Screen[]=[]
+  entered=now()
+  started=now()
+  board:Flask[]=[]
+  level:Level=levels[0]
+  colors:number[]=[]
+  daily=''
+  selected=-1
+  selectedAt=0
+  shake=-1
+  shakenAt=-Infinity
+  pouring?:Pouring
+  hint?:Move
+  busyAd=false
+  private queued=-1
+  private history:Snapshot[]=[]
+  moves=0
+  extra=0
+  used:Booster[]=[]
+  combo=0
+  lastReveal=-1
+  revealedAt=-Infinity
+  blooms=new Map<number,number>()
+  victory=-Infinity
+  reward:WinReward={seeds:0,chest:null,letter:null}
+  doubled=false
+  chestBonus=false
+  learned:Mechanic='hidden'
+  offer:Booster='undo'
+  letter=0
+  zone=1
+  portrait=-1
+  grownAt=-Infinity
+  adEnd=0
+  demoDone?:(ok:boolean)=>void
+  toast=''
+  toastUntil=0
+  buttons:Buttons={}
+  audio=new AudioEngine()
+  ads:Ads
+  stats:Analytics
+  private acting=false
+  private active=false
+  private hostPaused=false
+  private blurred=false
+  private pendingWin=false
+  private demoNoAds=false
+  private demoKit=false
+  constructor(readonly platform:PlatformAdapter,readonly save:SaveData,readonly preview=false){
+    this.ads=new Ads(platform, ()=>this.demo())
+    this.stats=new Analytics(platform.id,()=>({
+      level:this.level.id,difficulty:this.level.difficulty,moves:this.moves,
+      duration_ms:Math.round(now()-this.started),boosters_used:[...this.used]
+    }))
+    this.level=levels[Math.min(save.level,levels.length)-1]
+    this.stats.track('session_start')
+    const gift=visit(save)
+    if(gift){this.stats.track('streak_claim',{day:save.streak,...gift});this.persist()}
+    this.applySettings()
+    platform.onPause?.(paused=>{this.hostPaused=paused;this.sync()})
+    if(save.level>3&&!preview){
+      this.board=this.level.flasks
+      this.colors=this.colorList()
+      this.go('home')
+      if(gift)this.open('streak')
+    } else this.start(this.level)
+  }
+  tr(ru:string,en:string){return this.save.settings.lang==='ru'?ru:en}
+  get busy(){return !!this.pouring||this.pendingWin||this.busyAd||this.hostPaused}
+  get atEnd(){return this.save.level>levels.length}
+  get canExtra(){return this.extra<balance.extraFlaskMaxPerLevel}
+  get canUndo(){return this.history.length>0}
+  get showStore(){return this.platform.id==='yandex'&&this.ads.demo}
+  get kitClaimed(){return this.demoKit}
+  get adsOff(){return this.demoNoAds}
+  private colorList(){return [...new Set(this.board.flatMap(f=>f.layers))].sort((a,b)=>a-b)}
+  persist(){
+    if(this.preview)return
+    saveLocal(this.save)
+    void this.platform.saveData(structuredClone(this.save)).catch(()=>{})
+  }
+  focus(focused:boolean){this.blurred=!focused;this.sync()}
+  private sync(){
+    const muted=this.busyAd||this.hostPaused||this.blurred||document.hidden
+    this.audio.pause(muted)
+    const playing=!muted&&this.acting&&this.screen==='play'&&!this.pendingWin
+    if(this.active===playing)return
+    this.active=playing
+    this.ads.setPlaying(playing)
+    if(playing)this.platform.gameplayStart()
+    else this.platform.gameplayStop()
+  }
+  private applySettings(){
+    const {music,sound,lang}=this.save.settings
+    this.audio.settings(music,sound)
+    document.documentElement.lang=lang
+    document.title=this.tr('Оранжерея зелий','Potion Greenhouse')
+  }
+  private set(screen:Screen){
+    this.screen=screen;this.entered=now();this.buttons={}
+    this.toastUntil=0
+    this.sync()
+  }
+  private go(screen:Screen){this.stack=[];this.set(screen)}
+  private open(screen:Screen){this.stack.push(this.screen);this.set(screen)}
+  private back(){this.set(this.stack.pop()??'play')}
+  private say(ru:string,en:string){this.toast=this.tr(ru,en);this.toastUntil=now()+1800}
+  private start(level:Level,daily=''){
+    this.level=level;this.daily=daily;this.board=level.flasks
+    this.colors=this.colorList();this.history=[];this.blooms.clear()
+    this.moves=this.extra=this.combo=0;this.used=[]
+    this.selected=this.queued=this.shake=-1;this.hint=this.pouring=undefined
+    this.victory=this.revealedAt=-Infinity;this.doubled=this.chestBonus=false
+    this.started=now();this.pendingWin=false;this.go('play')
+    this.stats.track('level_start',{daily:!!daily})
+    const first=level.mechanics.find(m=>!this.save.seen.includes(m))
+    if(first){this.learned=first;this.open('learn')}
+    if(level.id===1)this.stats.track('ftue_step',{step:'first_flask'})
+  }
+  private markPlay(){this.acting=true;this.sync()}
+  tapFlask(i:number){
+    if(this.screen!=='play'||!this.board[i]||this.hostPaused||this.busyAd||this.pendingWin)return
+    const t=now()
+    if(this.pouring){
+      if(t-this.pouring.start>=motion.defer)this.queued=i
+      return
+    }
+    this.markPlay()
+    if(this.selected===i){this.selected=-1;return}
+    const from=this.selected,count=amount(this.board,from,i)
+    if(count){
+      this.pouring={start:t,from,to:i,count,next:pour(this.board,from,i),sound:false}
+      this.selected=-1;this.hint=undefined;return
+    }
+    if(canSelect(this.board[i])){
+      this.selected=i;this.selectedAt=t;this.audio.tap()
+      if(this.level.id===1)this.stats.track('ftue_step',{step:'target'})
+    } else {this.shake=i;this.shakenAt=t}
+  }
+  tick(t:number){
+    const p=this.pouring
+    if(p&&!p.sound&&t-p.start>=motion.approach){this.audio.pour();p.sound=true}
+    if(p&&t-p.start>=motion.pour)this.finishPour(p,t)
+    if(this.pendingWin&&t-this.victory>=motion.victory){
+      this.pendingWin=false;this.go('win')
+      if(this.canDouble())this.stats.track('rewarded_offer',{placement:this.daily?'daily':'win'})
+    }
+    if(this.demoDone&&t>=this.adEnd)this.demoDone(true)
+  }
+  private finishPour(p:Pouring,t:number){
+    this.history.push({board:this.board,moves:this.moves})
+    const revealed=this.board[p.from].hidden?.[p.next[p.from].layers.length-1]
+    this.board=p.next;this.moves++;this.pouring=undefined
+    if(revealed){this.lastReveal=p.from;this.revealedAt=t}
+    const sealed=this.board[p.to]
+    if(complete(sealed)){
+      this.blooms.set(sealed.layers[0],t)
+      this.audio.complete(Math.min(++this.combo,5))
+      this.audio.bloom()
+    } else this.combo=0
+    const queued=this.queued;this.queued=-1
+    if(won(this.board)){
+      this.pendingWin=true;this.victory=t;this.sync();this.audio.win()
+      this.reward=this.daily?{seeds:winDaily(this.save,this.daily),chest:null,letter:null}
+        :winCampaign(this.save,this.level,this.used.length>0)
+      this.persist()
+      this.stats.track(this.daily?'daily_complete':'level_complete',{seeds:this.reward.seeds})
+      if(this.level.id===1)this.stats.track('ftue_step',{step:'victory'})
+    }else if(deadlock(this.board)){
+      this.stats.track('level_fail_deadlock');this.go('deadlock')
+      if(this.ads.canReward('deadlock',this.adKey))this.stats.track('rewarded_offer',{placement:'deadlock'})
+    }else if(queued>=0)this.tapFlask(queued)
+  }
+  private clearSelection(){
+    this.hint=undefined;this.selected=-1;this.blooms.clear();this.revealedAt=-Infinity;this.combo=0
+  }
+  private addExtra(){
+    this.extra++
+    this.board=[...this.board,{capacity:gen.capacity,layers:[]}]
+    // Keep the purchased space through undo, including snapshots taken before the purchase.
+    this.history=this.history.map(s=>({...s,board:[...s.board,{capacity:gen.capacity,layers:[]}]}))
+  }
+  private boost(key:Booster,free=false){
+    if(key==='undo'&&!this.canUndo){this.say('Пока нечего отменять','No moves to undo');return}
+    if(key==='extraFlask'&&!this.canExtra){this.say('Лимит колб на этом уровне','Flask limit reached');return}
+    if(!free&&!this.save.boosters[key]){
+      this.offer=key;this.open('shop')
+      if(this.ads.canReward(key))this.stats.track('rewarded_offer',{placement:key})
+      return
+    }
+    const hint=key==='hint'?solve(this.board)?.[0]:undefined
+    if(key==='hint'&&!hint){this.say('Отмени ход или начни заново','Undo a move or restart');return}
+    if(!free&&!useBooster(this.save,key))return
+    this.clearSelection()
+    if(key==='extraFlask')this.addExtra()
+    if(key==='undo'){const snapshot=this.history.pop()!; this.board=snapshot.board;this.moves=snapshot.moves}
+    if(key==='hint')this.hint=hint
+    this.used.push(key);this.persist();this.stats.track('booster_use',{booster:key})
+    if(this.screen!=='play')this.go('play')
+    this.markPlay()
+  }
+  get adKey(){return this.daily||String(this.level.id)}
+  canDouble(){return !this.doubled&&this.reward.seeds>0&&this.ads.canReward(this.daily?'daily':'win',this.adKey)}
+  private demo(){
+    this.open('ad');this.adEnd=now()+adConfig.demoSec*1000
+    return new Promise<boolean>(resolve=>{
+      this.demoDone=ok=>{this.demoDone=undefined;this.back();resolve(ok)}
+    })
+  }
+  private async ad(run:()=>Promise<boolean>){
+    if(this.busyAd)return false
+    this.busyAd=true;this.sync()
+    try{return await run()}catch{return false}finally{this.busyAd=false;this.sync()}
+  }
+  async demoInterstitial(){return this.ads.demo?this.ad(()=>this.demo()):false}
+  private async rewarded(place:Placement,apply:()=>void){
+    if(!this.ads.canReward(place,this.adKey))return
+    const ok=await this.ad(()=>this.ads.reward(place,this.adKey))
+    if(ok){apply();this.stats.track('rewarded_complete',{placement:place});this.persist()}
+    else this.say('Бонус не получен','No bonus granted')
+  }
+  private async next(){
+    if(this.daily||this.atEnd){this.go('home');return}
+    if(!this.demoNoAds&&await this.ad(()=>this.ads.interstitial(this.level.id)))this.stats.track('interstitial_shown')
+    if(this.level.id===3&&!this.preview)this.go('home')
+    else this.start(levels[this.save.level-1])
+  }
+  act(id:string){
+    if(id==='close'&&this.screen==='ad'){this.demoDone?.(now()>=this.adEnd);return}
+    if(id.startsWith('flask')){this.tapFlask(Number(id.slice(5)));return}
+    if(this.busy)return
+    this.audio.tap()
+    if(boosters.includes(id as Booster)){this.boost(id as Booster);return}
+    if(id.startsWith('portrait')){
+      this.portrait=Number(id.slice(8));return
+    }
+    switch(id){
+      case 'pause':this.open('pause');break
+      case 'close':case 'continue':
+        if(this.screen==='learn'){
+          this.save.seen.push(this.learned);this.persist()
+          this.stats.track('ftue_step',{step:this.learned})
+        }
+        this.back();break
+      case 'restart':this.stats.track('level_restart');this.start(this.level,this.daily);break
+      case 'home':this.go('home');break
+      case 'settings':this.open('settings');break
+      case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
+      case 'lang':case 'symbols':case 'sound':case 'music':{
+        const s=this.save.settings
+        if(id==='lang')s.lang=s.lang==='ru'?'en':'ru'
+        else s[id]=!s[id]
+        this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
+      }
+      case 'next':void this.next();break
+      case 'double':
+        if(this.canDouble())void this.rewarded(this.daily?'daily':'win',()=>{
+          this.save.seeds+=this.reward.seeds;this.doubled=true
+        });break
+      case 'garden':
+        this.zone=this.save.meta>=8?2:1;this.portrait=-1;this.grownAt=-Infinity;this.open('garden');break
+      case 'zone':if(this.save.meta>=8){this.zone=3-this.zone;this.portrait=-1}break
+      case 'grow':{
+        if(this.zone!==meta.steps[this.save.meta]?.zone||!grow(this.save))break
+        this.grownAt=now();this.persist();this.audio.bloom()
+        this.stats.track('meta_step',{step:this.save.meta})
+        this.portrait=meta.familiars.findIndex(f=>f.unlockStep===this.save.meta)
+        if(this.portrait>=0)this.stats.track('familiar_unlock',{id:meta.familiars[this.portrait].id})
+        break
+      }
+      case 'streak':this.open('streak');break
+      case 'daily':this.open('daily');break
+      case 'challenge':if(canDaily(this.save)){const d=today();this.start(dailyLevel(levels,d),d)}break
+      case 'letter':
+        if(!this.save.letters.length)return
+        this.letter=this.save.letters.length-1;this.open('letter')
+        this.stats.track('letter_open',{afterLevel:this.save.letters[this.letter]});break
+      case 'page':
+        this.letter=(this.letter+1)%this.save.letters.length
+        this.stats.track('letter_open',{afterLevel:this.save.letters[this.letter]});break
+      case 'chest':this.open('chest')
+        if(this.ads.canReward('chest',this.adKey))this.stats.track('rewarded_offer',{placement:'chest'})
+        break
+      case 'bonus':
+        if(this.reward.chest&&!this.chestBonus)void this.rewarded('chest',()=>{
+          grantBooster(this.save,this.reward.chest!.booster);this.chestBonus=true
+        });break
+      case 'rescue':
+        if(this.canExtra)void this.rewarded('deadlock',()=>this.boost('extraFlask',true));break
+      case 'shuffle':{
+        const mixed=shuffle(this.board)
+        if(mixed!==this.board){
+          this.board=mixed;this.clearSelection();this.go('play')
+        } else this.say('Не удалось перемешать. Попробуй отмену','Could not shuffle. Try Undo')
+        break
+      }
+      case 'buy':
+        if(buyBooster(this.save,this.offer)){this.persist();this.back();this.boost(this.offer)}
+        break
+      case 'refill':void this.rewarded(this.offer,()=>{
+        grantBooster(this.save,this.offer);this.back();this.boost(this.offer)
+      });break
+      case 'store':if(this.showStore)this.open('store');break
+      case 'kit':if(this.showStore&&!this.demoKit){this.demoKit=true;boosters.forEach(b=>grantBooster(this.save,b));this.persist()}break
+      case 'noAds':if(this.showStore)this.demoNoAds=true;break
+    }
+  }
+  async autoSolve(){
+    const path=solve(this.board)
+    if(!path)return false
+    for(const move of path){
+      if(this.screen!=='play'||this.busy)return false
+      this.selected=-1;this.tapFlask(move.from);this.tapFlask(move.to)
+      while(this.pouring)await new Promise(resolve=>setTimeout(resolve,20))
+    }
+    return won(this.board)
+  }
+  state(){
+    return {screen:this.screen,level:this.level.id,board:this.board,selected:this.selected,
+      busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons}
+  }
+}

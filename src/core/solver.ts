@@ -90,20 +90,41 @@ export function solve(
   return null
 }
 
-/** Shuffle the unfinished potion only. Preserve sealed flasks, locks and slot marks. */
+/**
+ * Regroup exposed partial flasks first: several gaps may add up to one usable
+ * empty flask. This matters when the only empty one is fixed to a sealed colour.
+ * Keep masks, fixed vessels and completed potions in place.
+ */
+function regroup(board: Flask[], random: () => number): Flask[] {
+  const partial = permute(board.flatMap((f, i) =>
+    f.layers.length < f.capacity && !f.fixedColor && !f.hidden && canSelect(f) ? [i] : []
+  ), random)
+  const pool = permute(partial, random).flatMap(i => board[i].layers)
+  const next = board.slice()
+  for (const i of partial) next[i] = { ...board[i], layers: pool.splice(0, board[i].capacity) }
+  return next
+}
+
 export function shuffle(board: Flask[], random = Math.random): Flask[] {
   const pool = board.flatMap(f => complete(f) || f.fixedColor ? [] : f.layers)
+  const seen = new Set([canonical(board)])
   for (let attempt = 0; attempt < config.maxShuffleAttempts; attempt++) {
-    const mixed = permute(pool, random)
-    let start = 0
-    const next = board.map(f => {
-      if (complete(f) || f.fixedColor) return f
-      const layers = mixed.slice(start, start + f.layers.length)
-      start += layers.length
-      return { ...f, layers }
-    })
+    const packed = regroup(board, random)
+    let next = packed
+    if (attempt % 3 !== 0) {
+      const mixed = permute(pool, random)
+      let start = 0
+      next = (attempt % 3 === 1 ? packed : board).map((f, i) => {
+        if (complete(board[i]) || f.fixedColor) return f
+        const layers = mixed.slice(start, start + f.layers.length)
+        start += layers.length
+        return { ...f, layers }
+      })
+    }
     if (next.some((f, i) => complete(f) && !complete(board[i]))) continue
-    if (canonical(board) === canonical(next)) continue
+    const key = canonical(next)
+    if (seen.has(key)) continue
+    seen.add(key)
     if (solve(next, config.candidateBudget)) return next
   }
   return board

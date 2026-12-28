@@ -1,0 +1,326 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { Game, levels } from '../../src/app'
+import { today } from '../../src/core/daily'
+import { balance } from '../../src/core/economy'
+import { loadLocal, newSave } from '../../src/core/save'
+import { solve } from '../../src/core/solver'
+import type { Move } from '../../src/core/state'
+import { Local } from '../../src/platform/local'
+import motion from '../../src/config/motion.json'
+import ads from '../../src/config/ads.json'
+
+// Drive the actual game controller with a deterministic clock and no canvas.
+beforeEach(() => {
+  vi.useFakeTimers()
+  vi.setSystemTime(new Date(2026, 11, 28, 12))
+  const location = { search: '' }
+  const data = new Map<string, string>()
+  vi.stubGlobal('location', location)
+  vi.stubGlobal('window', { location })
+  vi.stubGlobal('document', { hidden: false, documentElement: { lang: '' }, title: '' })
+  vi.stubGlobal('localStorage', {
+    setItem: (k: string, v: string) => data.set(k, v),
+    getItem: (k: string) => data.get(k) ?? null
+  })
+})
+
+afterEach(() => {
+  vi.useRealTimers()
+  vi.unstubAllGlobals()
+  vi.restoreAllMocks()
+})
+
+function enter(level: number, demo = false) {
+  if (demo) location.search = '?demo=1'
+  const save = newSave('ru')
+  save.lastVisitDate = today()
+  save.level = level
+  save.seen = ['hidden', 'curtain', 'frozen', 'fixedColor']
+  const game = new Game(new Local(), save)
+  if (game.screen === 'home') game.act('play')
+  return game
+}
+
+function step(game: Game, ms: number) {
+  vi.advanceTimersByTime(ms)
+  game.tick(performance.now())
+}
+
+function move(game: Game, { from, to }: Move) {
+  game.tapFlask(from)
+  game.tapFlask(to)
+  expect(game.pouring).toMatchObject({ from, to })
+  step(game, motion.pour)
+}
+
+function finish(game: Game) {
+  const path = solve(game.board)
+  expect(path).toBeTruthy()
+  for (const turn of path!) move(game, turn)
+  expect(game.busy).toBe(true)
+  step(game, motion.victory)
+  expect(game.screen).toBe('win')
+}
+
+async function completeAd(game: Game) {
+  expect(game.screen).toBe('ad')
+  step(game, ads.demoSec * 1000)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(game.busyAd).toBe(false)
+}
+
+describe('Game taps and animation boundaries', () => {
+  it('toggles selection, switches source, shakes a sealed target and spends no invalid turns', () => {
+    const g = enter(2)
+    g.act('flask1')
+    expect(g.selected).toBe(1)
+    g.act('flask1')
+    expect(g.selected).toBe(-1)
+    g.tapFlask(2)
+    g.tapFlask(0)
+    expect(g.selected).toBe(0)
+    expect(g.moves).toBe(0)
+    g.tapFlask(1)
+    step(g, motion.pour)
+    expect(g.blooms.has(4)).toBe(true)
+    g.tapFlask(2)
+    g.tapFlask(1)
+    expect(g.shake).toBe(1)
+    expect(g.selected).toBe(2)
+    expect(g.moves).toBe(1)
+    expect(g.pouring).toBeUndefined()
+  })
+
+  it('ignores early taps, then applies a single deferred selection when the pour lands', () => {
+    const g = enter(3)
+    for (const delay of [motion.defer - 1, motion.defer]) {
+      g.act('restart')
+      g.tapFlask(0)
+      g.tapFlask(3)
+      step(g, delay)
+      g.tapFlask(1)
+      expect(g.selected).toBe(-1)
+      step(g, motion.pour - delay - 1)
+      expect(g.moves).toBe(0)
+      step(g, 1)
+      expect(g.moves).toBe(1)
+      expect(g.selected).toBe(delay < motion.defer ? -1 : 1)
+    }
+  })
+
+  it('notifies the host on first input, pause, focus change and win', () => {
+    const platform = new Local()
+    const start = vi.spyOn(platform, 'gameplayStart')
+    const stop = vi.spyOn(platform, 'gameplayStop')
+    const g = new Game(platform, newSave('en'))
+    expect(start).not.toHaveBeenCalled()
+    g.tapFlask(0)
+    g.act('pause')
+    g.tapFlask(1)
+    expect(g.pouring).toBeUndefined()
+    g.act('continue')
+    g.focus(false)
+    g.focus(true)
+    g.tapFlask(1)
+    step(g, motion.pour)
+    expect(start).toHaveBeenCalledTimes(3)
+    expect(stop).toHaveBeenCalledTimes(3)
+    expect(g.busy).toBe(true)
+    expect(loadLocal()?.level).toBe(2)
+    step(g, motion.victory - 1)
+    expect(g.screen).toBe('play')
+    step(g, 1)
+    expect(g.screen).toBe('win')
+  })
+})
+
+describe('Game history and spending', () => {
+  it('undoes ten real turns, restoring concealed layers, then restarts without refunding boosts', () => {
+    const g = enter(10)
+    const original = structuredClone(g.board)
+    const turns = solve(g.board)!.slice(0, 10)
+    const snapshots = turns.map(turn => {
+      const previous = structuredClone(g.board)
+      move(g, turn)
+      return previous
+    })
+    expect(g.moves).toBe(10)
+    g.save.boosters.undo = 10
+    for (const previous of snapshots.reverse()) {
+      g.act('undo')
+      expect(g.board).toEqual(previous)
+      expect(g.save.boosters.undo).toBe(g.moves)
+    }
+    expect(g.canUndo).toBe(false)
+    expect(g.board).toEqual(original)
+    expect(loadLocal()?.boosters.undo).toBe(0)
+    move(g, turns[0])
+    g.act('hint')
+    expect(g.hint).toEqual(solve(g.board)![0])
+    g.act('pause')
+    g.act('restart')
+    expect(g.moves).toBe(0)
+    expect(g.board).toEqual(original)
+    expect(g.canUndo).toBe(false)
+    expect(g.hint).toBeUndefined()
+    expect(g.save.boosters.hint).toBe(balance.startBoosters.hint - 1)
+    expect(g.used).toEqual([])
+  })
+
+  it('retains purchased empty space through undo, caps extra flasks and persists the cost', () => {
+    const g = enter(3)
+    const size = g.board.length
+    move(g, { from: 0, to: 3 })
+    g.act('extraFlask')
+    g.act('undo')
+    expect(g.board).toEqual([...g.level.flasks, { capacity: 4, layers: [] }])
+    g.save.seeds = balance.boosterCostSeeds.extraFlask
+    g.act('extraFlask')
+    expect(g.screen).toBe('shop')
+    g.act('buy')
+    expect(g.screen).toBe('play')
+    expect(g.canExtra).toBe(false)
+    expect(loadLocal()?.seeds).toBe(0)
+    expect(loadLocal()?.boosters.extraFlask).toBe(0)
+    g.act('extraFlask')
+    expect(g.board).toHaveLength(size + balance.extraFlaskMaxPerLevel)
+    expect(g.screen).toBe('play')
+  })
+
+  it('allows undo and a voluntary rewarded recovery from an actual deadlock', async () => {
+    const g = enter(57, true)
+    move(g, { from: 5, to: 1 })
+    const before = structuredClone(g.board)
+    move(g, { from: 6, to: 3 })
+    expect(g.screen).toBe('deadlock')
+    g.act('undo')
+    expect(g.board).toEqual(before)
+    move(g, { from: 6, to: 3 })
+    g.act('rescue')
+    await completeAd(g)
+    expect(g.screen).toBe('play')
+    expect(g.board).toHaveLength(before.length + 1)
+    expect(g.save.boosters.extraFlask).toBe(balance.startBoosters.extraFlask)
+  })
+})
+
+describe('Game campaign, daily and ads', () => {
+  it('plays every level through Game, with one tutorial per mechanic, then replays without farming', async () => {
+    const g = new Game(new Local(), newSave('en'))
+    const cards: number[] = []
+    const chests: number[] = []
+    expect(g.screen).toBe('play')
+    for (const level of levels) {
+      expect(g.level.id).toBe(level.id)
+      if (g.screen === 'learn') {
+        cards.push(level.id)
+        g.act('continue')
+      }
+      finish(g)
+      expect(g.moves).toBe(level.solutionLength)
+      expect(loadLocal()?.level).toBe(level.id + 1)
+      if (g.reward.chest) chests.push(level.id)
+      g.act('next')
+      await vi.advanceTimersByTimeAsync(0)
+      if (level.id === 3) {
+        expect(g.screen).toBe('home')
+        g.act('play')
+      }
+    }
+    expect(cards).toEqual([8, 18, 32, 46])
+    expect(chests).toEqual(Array.from({ length: 14 }, (_, i) => 5 * (i + 1)))
+    expect(g.screen).toBe('home')
+    expect(g.atEnd).toBe(true)
+    const saved = loadLocal()!
+    const replay = new Game(new Local(), saved)
+    const seeds = saved.seeds
+    replay.act('play')
+    finish(replay)
+    expect(replay.save.seeds).toBe(seeds)
+    expect(replay.reward.seeds).toBe(0)
+    expect(replay.save.level).toBe(levels.length + 1)
+  }, 30000)
+
+  it('persists settings and an acknowledged mechanic while isolating level previews', () => {
+    const save = newSave('ru')
+    save.level = 8
+    save.lastVisitDate = today()
+    const g = new Game(new Local(), save)
+    g.act('play')
+    expect(g.screen).toBe('learn')
+    g.act('continue')
+    g.act('pause')
+    g.act('settings')
+    g.act('lang')
+    g.act('symbols')
+    expect(document.documentElement.lang).toBe('en')
+    const before = loadLocal()!
+    expect(before.settings.symbols).toBe(true)
+    const restored = new Game(new Local(), before)
+    restored.act('play')
+    expect(restored.screen).toBe('play')
+    const preview = new Game(new Local(), newSave('ru'), true)
+    finish(preview)
+    expect(loadLocal()).toEqual(before)
+  })
+
+  it('credits the daily bonus once, supports its optional double and keeps campaign progress', async () => {
+    const g = enter(10, true)
+    g.act('home')
+    g.act('daily')
+    g.act('challenge')
+    expect(g.daily).toBe(today())
+    finish(g)
+    expect(g.save.seeds).toBe(balance.dailySeeds)
+    g.act('double')
+    await completeAd(g)
+    expect(g.canDouble()).toBe(false)
+    expect(loadLocal()).toMatchObject({ seeds: 2 * balance.dailySeeds, dailyDoneDate: today(), level: 10 })
+    g.act('next')
+    expect(g.screen).toBe('home')
+    g.act('daily')
+    g.act('challenge')
+    expect(g.screen).toBe('daily')
+    g.act('close')
+    g.act('play')
+    expect(g.level.id).toBe(10)
+    expect(g.daily).toBe('')
+  })
+
+  it('rejects skipped ads, pays only once and grants a separate chest booster', async () => {
+    const g = enter(5, true)
+    finish(g)
+    const seeds = g.save.seeds
+    g.act('double')
+    step(g, ads.demoSec * 1000 - 1)
+    g.act('close')
+    await vi.advanceTimersByTimeAsync(0)
+    expect(g.screen).toBe('win')
+    expect(g.save.seeds).toBe(seeds)
+    g.act('double')
+    await completeAd(g)
+    g.act('double')
+    expect(g.screen).toBe('win')
+    expect(g.save.seeds).toBe(seeds + g.reward.seeds)
+    const key = g.reward.chest!.booster
+    const before = g.save.boosters[key]
+    g.act('chest')
+    g.act('bonus')
+    await completeAd(g)
+    g.act('bonus')
+    expect(g.screen).toBe('chest')
+    expect(loadLocal()?.boosters[key]).toBe(before + 1)
+  })
+
+  it('only requests an eligible interstitial when continuing after a win', async () => {
+    const g = enter(6, true)
+    step(g, ads.interstitialMinSessionSec * 1000)
+    g.act('restart')
+    expect(g.screen).toBe('play')
+    finish(g)
+    g.act('next')
+    await completeAd(g)
+    expect(g.level.id).toBe(7)
+    expect(window.__pgsExportAnalytics().filter(e => e.event === 'interstitial_shown')).toHaveLength(1)
+  })
+})

@@ -135,6 +135,15 @@ describe('history, solver and rescue', () => {
     expect(path).toBeTruthy()
     expect(won(path.reduce((board, m) => pour(board, m.from, m.to), next))).toBe(true)
   })
+  it('recovers when the only empty flask accepts an already sealed colour', () => {
+    const stuck = pour(pour(source.levels[60].flasks, 7, 11), 6, 7)
+    expect(deadlock(stuck)).toBe(true)
+    const next = shuffle(stuck, rng(123))
+    expect(next[4]).toBe(stuck[4])
+    expect(next[7]).toBe(stuck[7])
+    expect(next.flatMap(x => x.layers).sort()).toEqual(stuck.flatMap(x => x.layers).sort())
+    expect(solve(next)).toBeTruthy()
+  })
   it('returns the original board unchanged when no verified shuffle exists', () => {
     const stuck = [f(1, 2, 1, 2), f(2, 1, 2, 1)]
     expect(shuffle(stuck, rng(10))).toBe(stuck)

@@ -4,6 +4,7 @@ import { adResult, hostAudio } from '../../src/platform/adapter'
 import { detect } from '../../src/platform/detect'
 import { Ads } from '../../src/services/ads'
 import { Analytics } from '../../src/services/analytics'
+import { AudioEngine } from '../../src/services/audio'
 import config from '../../src/config/ads.json'
 
 beforeEach(() => {
@@ -218,5 +219,40 @@ describe('Analytics', () => {
     expect(window.ym).not.toHaveBeenCalled()
     new Analytics('yandex', context).track('session_start')
     expect(window.ym).toHaveBeenCalledOnce()
+  })
+})
+
+describe('WebAudio', () => {
+  it('defers creation to the first gesture and keeps ad, focus and mute pauses independent', () => {
+    const suspend = vi.fn(async () => { audio.state = 'suspended' })
+    const resume = vi.fn(async () => { audio.state = 'running' })
+    const audio = {
+      state: 'suspended', currentTime: 0, suspend, resume,
+      createGain: () => ({ gain: { value: 1, setTargetAtTime: vi.fn() }, connect: vi.fn() })
+    }
+    const makeAudio = vi.fn(function () { return audio })
+    vi.stubGlobal('window', new EventTarget())
+    vi.stubGlobal('document', Object.assign(new EventTarget(), { hidden: false }))
+    vi.stubGlobal('AudioContext', makeAudio)
+    const engine = new AudioEngine()
+    engine.settings(false, true)
+    engine.tap()
+    expect(makeAudio).not.toHaveBeenCalled()
+    engine.unlock()
+    expect(makeAudio).toHaveBeenCalledOnce()
+    expect(audio.state).toBe('running')
+    engine.pause(true)
+    expect(audio.state).toBe('suspended')
+    window.dispatchEvent(new Event('blur'))
+    engine.pause(false)
+    expect(audio.state).toBe('suspended')
+    window.dispatchEvent(new Event('focus'))
+    expect(audio.state).toBe('running')
+    engine.settings(false, false)
+    expect(audio.state).toBe('suspended')
+    engine.settings(false, true)
+    expect(audio.state).toBe('running')
+    engine.unlock()
+    expect(makeAudio).toHaveBeenCalledOnce()
   })
 })

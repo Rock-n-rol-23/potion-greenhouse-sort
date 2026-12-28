@@ -1,0 +1,120 @@
+import {Application,CanvasSource,Graphics,Sprite,Texture} from 'pixi.js'
+import type {Game} from '../app'
+import {scenery} from './greenhouse-view'
+import {Fireflies} from './particles'
+import {board} from './board-view'
+import {drawUI} from '../ui/screens'
+import type {Buttons} from './layout'
+import motion from '../config/motion.json'
+
+// Procedural Pixi textures. The scenery is redrawn only on resize, and only
+// the centre strip of the screen needs new pixels during a move.
+class Surface extends Sprite {
+  private source:CanvasSource
+  readonly ctx:CanvasRenderingContext2D
+  constructor(){
+    const source=new CanvasSource({resource:document.createElement('canvas')})
+    super(new Texture({source,dynamic:true}))
+    this.source=source;this.ctx=source.context2D
+  }
+  fit(w:number,h:number,density:number,offset=0){
+    this.source.resize(w,h,density);this.texture.update()
+    this.x=offset;this.ctx.setTransform(density,0,0,density,0,0)
+  }
+  refresh(){this.source.update()}
+}
+
+export class Scene{
+  private sky=new Surface()
+  private lights=new Fireflies()
+  private field=new Surface()
+  private shadow=new Graphics()
+  private ui=new Surface()
+  private w=0
+  private h=0
+  private width=0
+  private offset=0
+  private dirty=true
+  private paintUntil=0
+  private overlayUntil=0
+  private lastScreen=''
+  private lastBoard:Game['board']=[]
+  private lastUI=0
+  private lastSelection=-1
+  private view:Buttons={}
+  constructor(private app:Application,private g:Game){
+    app.stage.addChild(this.sky,this.lights,this.field,this.shadow,this.ui)
+    const canvas=app.canvas as HTMLCanvasElement
+    canvas.setAttribute('aria-label',document.title)
+    canvas.addEventListener('contextmenu',e=>e.preventDefault())
+    const target=(e:PointerEvent)=>{
+      const {left,top,width,height}=canvas.getBoundingClientRect()
+      const px=(e.clientX-left)*this.w/width,py=(e.clientY-top)*this.h/height
+      return Object.keys(g.buttons).find(id=>{
+        const b=g.buttons[id]
+        return Math.abs(b.x-px)<=b.w/2&&Math.abs(b.y-py)<=b.h/2
+      })
+    }
+    canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')canvas.style.cursor=target(e)?'pointer':'default'})
+    canvas.addEventListener('pointerdown',e=>{
+      if(!e.isPrimary||e.button!==0)return
+      e.preventDefault();g.audio.unlock()
+      const id=target(e)??(g.screen==='learn'?'close':'')
+      if(id){g.act(id);this.invalidate()}
+    })
+    window.addEventListener('keydown',e=>{
+      if(e.repeat||e.key!=='Escape')return
+      const id=['pause','close','continue'].find(k=>g.buttons[k])
+      if(id){g.act(id);this.invalidate()}
+    })
+    this.frame()
+    app.ticker.add(()=>this.frame())
+  }
+  invalidate(){this.dirty=true}
+  private resize(){
+    const {width:w,height:h}=this.app.screen
+    if(w===this.w&&h===this.h)return
+    this.w=w;this.h=h
+    this.width=Math.min(w,620);this.offset=(w-this.width)/2
+    const d=Math.min(2,devicePixelRatio,4096/Math.max(w,h))
+    this.sky.fit(w,h,Math.min(d,1.5))
+    this.field.fit(this.width,h,d,this.offset)
+    this.ui.fit(this.width,h,d,this.offset)
+    scenery(this.sky.ctx,w,h);this.sky.refresh()
+    this.shadow.clear().rect(0,0,w,h).fill({color:0x061925,alpha:.76})
+    this.invalidate()
+  }
+  private frame(){
+    this.resize()
+    const {g,width:w,h}=this,t=performance.now()
+    g.tick(t)
+    const modal=g.screen!=='play'
+    const changed=this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
+    if(changed||this.dirty){this.paintUntil=t+motion.stem+motion.bloom+60;this.overlayUntil=t+motion.fly+80}
+    this.lights.tick(t,this.w,h)
+    if(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.hint||g.level.id===1))){
+      const c=this.field.ctx
+      c.clearRect(0,0,w,h)
+      this.view={};board(c,g,w,h,t,this.view);this.field.refresh()
+    }
+    this.shadow.visible=modal
+    this.ui.visible=modal||t<g.toastUntil
+    const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.grownUntil||
+      (this.ui.visible&&t-this.lastUI>33)
+    if(this.ui.visible&&redrawUI){
+      const c=this.ui.ctx
+      c.clearRect(0,0,w,h)
+      const buttons:Buttons={}
+      drawUI(c,g,w,h,t,buttons)
+      if(modal)this.publish(buttons)
+      this.ui.refresh();this.lastUI=t
+    }
+    if(!modal&&(changed||this.dirty||!Object.keys(g.buttons).length))this.publish(this.view)
+    this.dirty=false;this.lastBoard=g.board;this.lastScreen=g.screen;this.lastSelection=g.selected
+  }
+  private get grownUntil(){return this.g.grownAt+motion.grow}
+  private publish(buttons:Buttons){
+    if(this.offset)for(const b of Object.values(buttons))b.x+=this.offset
+    this.g.buttons=buttons
+  }
+}
