@@ -44,25 +44,6 @@ export function star(c:Ctx,x:number,y:number,r:number,color:Paint,n=4){
   }
   c.closePath();finish(c,color)
 }
-export function leaf(c:Ctx,x:number,y:number,a:number,s:number,base:string,top:string){
-  c.save();c.translate(x,y);c.rotate(a);c.scale(s/40,s/40)
-  path(c,'M0 0 Q-22 -25 3 -40 Q23 -5 0 0',vertical(c,-40,40,top,base),'#0b22264a',1)
-  path(c,'M0 0 Q-6 -12 3 -40 Q23 -5 0 0','#071b2e36')
-  path(c,'M0 1 Q-6 -12 2 -34',null,'#ffffca45',1.2)
-  c.restore()
-}
-export function flower(c:Ctx,x:number,y:number,r:number,col:string,petals=6){
-  c.save();c.translate(x,y);c.scale(r/20,r/20)
-  const paint=vertical(c,-20,18,mix(col,.52),col,mix(col,-.36))
-  for(let i=0;i<petals;i++){
-    oval(c,0,-10,7,11,paint,'#431d405e',1)
-    oval(c,-2,-16,2.5,1.5,'#fffbf581')
-    c.rotate(tau/petals)
-  }
-  oval(c,0,0,6,6,'#ffbe38','#a85523',1.2)
-  oval(c,-1,-2,3.5,2.6,'#fff3a1')
-  c.restore()
-}
 export function label(c:Ctx,str:string,x:number,y:number,size:number,col:Paint=cream,max=500,weight=800,edge?:string){
   c.save()
   c.font=weight+' '+size+'px system-ui, "Segoe UI", Arial, sans-serif'
@@ -70,10 +51,13 @@ export function label(c:Ctx,str:string,x:number,y:number,size:number,col:Paint=c
   if(edge){c.strokeStyle=edge;c.lineWidth=3;c.strokeText(str,x,y,max)}
   c.fillStyle=col;c.fillText(str,x,y,max);c.restore()
 }
-export function seed(c:Ctx,x:number,y:number,size=1){
-  c.save();c.translate(x,y);c.scale(size,size);c.rotate(.45)
-  path(c,'M0 -13 C-3 -9 -15 2 -7 10 Q0 17 7 10 C15 3 4 -10 0 -13',vertical(c,-11,24,'#ffffa0','#ffc72e','#e07c23'),'#633b23',1.6)
-  path(c,'M0 10 Q2 4 0 -8 M0 5 L5 0 M0 1 L-4 -4',null,'#a35a22',1.7)
-  path(c,'M-6 5 Q-7 2 -3 -5',null,'#fffbd0',2)
+// Four-point brass spark used for the wallet, the price tags and the win animation.
+export function spark(c:Ctx,x:number,y:number,size=1){
+  c.save();c.translate(x,y);c.scale(size,size)
+  const outline='M0 -14 Q3 -3 12 0 Q3 3 0 14 Q-3 3 -12 0 Q-3 -3 0 -14Z'
+  path(c,outline,vertical(c,-14,28,'#fffbc8','#ffde4b','#ff8c21'),'#8e481e',2.4)
+  path(c,'M0 -12V0L-10 0Q-2 -2 0 -12 M0 0L10 0Q3 3 0 12Z','#ffffd0')
+  path(c,outline,null,'#ffe78c',.9)
+  star(c,9,-9,4,'#ffdf76')
   c.restore()
 }

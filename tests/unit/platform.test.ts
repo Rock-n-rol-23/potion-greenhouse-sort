@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { newSave, SAVE_KEY } from '../../src/core/save'
-import { adResult, hostAudio } from '../../src/platform/adapter'
+import { adResult, hostAudio, language, launchLanguage } from '../../src/platform/adapter'
 import { detect } from '../../src/platform/detect'
 import { Ads } from '../../src/services/ads'
 import { Analytics } from '../../src/services/analytics'
@@ -20,6 +20,47 @@ afterEach(() => {
   vi.unstubAllEnvs()
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
+})
+
+describe('Language precedence', () => {
+  it('keeps a manual selection above the portal and a debug override', () => {
+    const settings = { ...newSave('ru').settings, languageChosen: true }
+    const platform = { getLang: vi.fn(() => 'en' as const) }
+    expect(launchLanguage(platform, settings, 'en')).toBe('ru')
+    expect(platform.getLang).not.toHaveBeenCalled()
+  })
+
+  it('re-evaluates an automatically detected language on Pages and never treats a preview as a user choice', () => {
+    const settings = newSave('ru').settings
+    const platform = detect()
+    expect(location.hostname).toBe('example.github.io')
+    expect(launchLanguage(platform, settings)).toBe('en')
+    expect(launchLanguage(platform, settings, 'ru')).toBe('ru')
+    expect(settings.languageChosen).toBeUndefined()
+    expect(launchLanguage(platform, settings)).toBe('en')
+  })
+
+  it('prefers a supported SDK language, otherwise uses the browser, then English', () => {
+    vi.stubGlobal('navigator', { language: 'ru-RU' })
+    expect(language('EN_gb')).toBe('en')
+    expect(language('pt-BR')).toBe('ru')
+    expect(language()).toBe('ru')
+    expect(launchLanguage({ getLang() { throw new Error('offline') } })).toBe('ru')
+    vi.stubGlobal('navigator', { language: 'fr-FR' })
+    expect(language(' RU_ru ')).toBe('ru')
+    expect(language('fr')).toBe('en')
+    vi.stubGlobal('navigator', undefined)
+    expect(language()).toBe('en')
+  })
+
+  it.each(['local', 'poki', 'yandex', 'vk', 'crazygames', 'itch'])(
+    'uses the Russian browser when %s has no SDK locale', async id => {
+      vi.stubGlobal('navigator', { language: 'ru-RU' })
+      vi.stubEnv('VITE_PLATFORM', id)
+      const sdk = detect()
+      await sdk.init()
+      expect(launchLanguage(sdk)).toBe('ru')
+    })
 })
 
 describe('Platform adapters', () => {

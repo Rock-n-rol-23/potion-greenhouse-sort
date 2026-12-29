@@ -82,7 +82,7 @@ describe('Game taps and animation boundaries', () => {
     expect(g.moves).toBe(0)
     g.tapFlask(1)
     step(g, motion.pour)
-    expect(g.blooms.has(4)).toBe(true)
+    expect(g.litStars.has(4)).toBe(true)
     g.tapFlask(2)
     g.tapFlask(1)
     expect(g.shake).toBe(1)
@@ -174,13 +174,13 @@ describe('Game history and spending', () => {
     g.act('extraFlask')
     g.act('undo')
     expect(g.board).toEqual([...g.level.flasks, { capacity: 4, layers: [] }])
-    g.save.seeds = balance.boosterCostSeeds.extraFlask
+    g.save.sparks = balance.boosterCostSparks.extraFlask
     g.act('extraFlask')
     expect(g.screen).toBe('shop')
     g.act('buy')
     expect(g.screen).toBe('play')
     expect(g.canExtra).toBe(false)
-    expect(loadLocal()?.seeds).toBe(0)
+    expect(loadLocal()?.sparks).toBe(0)
     expect(loadLocal()?.boosters.extraFlask).toBe(0)
     g.act('extraFlask')
     expect(g.board).toHaveLength(size + balance.extraFlaskMaxPerLevel)
@@ -223,8 +223,8 @@ describe('Game campaign, daily and ads', () => {
       g.act('next')
       await vi.advanceTimersByTimeAsync(0)
       if (level.id === 3) {
-        expect(g.screen).toBe('home')
-        g.act('play')
+        expect(g.screen).toBe('play')
+        expect(g.level.id).toBe(4)
       }
     }
     expect(cards).toEqual([8, 18, 32, 46])
@@ -233,11 +233,11 @@ describe('Game campaign, daily and ads', () => {
     expect(g.atEnd).toBe(true)
     const saved = loadLocal()!
     const replay = new Game(new Local(), saved)
-    const seeds = saved.seeds
+    const sparks = saved.sparks
     replay.act('play')
     finish(replay)
-    expect(replay.save.seeds).toBe(seeds)
-    expect(replay.reward.seeds).toBe(0)
+    expect(replay.save.sparks).toBe(sparks)
+    expect(replay.reward.sparks).toBe(0)
     expect(replay.save.level).toBe(levels.length + 1)
   }, 30000)
 
@@ -251,7 +251,7 @@ describe('Game campaign, daily and ads', () => {
       expect(g.level.id).toBe(n)
       finish(g)
       expect(g.moves).toBe(g.level.solutionLength)
-      expect(g.reward.seeds).toBeGreaterThan(0)
+      expect(g.reward.sparks).toBeGreaterThan(0)
       expect(g.reward.chest).toBeNull()
       expect(loadLocal()).toMatchObject({level:73,endlessLevel:n+1})
       g.act('next')
@@ -292,11 +292,11 @@ describe('Game campaign, daily and ads', () => {
     g.act('challenge')
     expect(g.daily).toBe(today())
     finish(g)
-    expect(g.save.seeds).toBe(balance.dailySeeds)
+    expect(g.save.sparks).toBe(balance.dailySparks)
     g.act('double')
     await completeAd(g)
     expect(g.canDouble()).toBe(false)
-    expect(loadLocal()).toMatchObject({ seeds: 2 * balance.dailySeeds, dailyDoneDate: today(), level: 10 })
+    expect(loadLocal()).toMatchObject({ sparks: 2 * balance.dailySparks, dailyDoneDate: today(), level: 10 })
     g.act('next')
     expect(g.screen).toBe('home')
     g.act('daily')
@@ -311,18 +311,18 @@ describe('Game campaign, daily and ads', () => {
   it('rejects skipped ads, pays only once and grants a separate chest booster', async () => {
     const g = enter(5, true)
     finish(g)
-    const seeds = g.save.seeds
+    const sparks = g.save.sparks
     g.act('double')
     step(g, ads.demoSec * 1000 - 1)
     g.act('close')
     await vi.advanceTimersByTimeAsync(0)
     expect(g.screen).toBe('win')
-    expect(g.save.seeds).toBe(seeds)
+    expect(g.save.sparks).toBe(sparks)
     g.act('double')
     await completeAd(g)
     g.act('double')
     expect(g.screen).toBe('win')
-    expect(g.save.seeds).toBe(seeds + g.reward.seeds)
+    expect(g.save.sparks).toBe(sparks + g.reward.sparks)
     const key = g.reward.chest!.booster
     const before = g.save.boosters[key]
     g.act('chest')
@@ -379,14 +379,18 @@ describe('Guided play, practice and hints', () => {
     expect(g.screen).toBe('win')
     expect(g.save.boosters.hint).toBe(0)
     expect(g.used).toEqual([])
-    expect(g.reward.seeds).toBe(balance.seedsPerWin[g.level.difficulty] + balance.noBoosterBonus)
+    expect(g.reward.sparks).toBe(balance.sparksPerWin[g.level.difficulty] + balance.noBoosterBonus)
   })
 
-  it('accepts an equivalent start, persists skip and keeps practice available', () => {
+  it('keeps the two lesson markers anchored, persists skip and keeps practice available', () => {
     const g = enter(3)
-    const other = (g.guideMove!.from+1)%3
+    const suggestion = g.guideMove!
+    const other = (suggestion.from+1)%3
     g.tapFlask(other)
-    expect(g.guideMove).toEqual({from:other,to:3})
+    expect(g.guideMove).toEqual(suggestion)
+    g.tapFlask(suggestion.from)
+    expect(g.selected).toBe(suggestion.from)
+    expect(g.guideMove).toEqual(suggestion)
     g.act('skipGuide')
     const restored = new Game(new Local(),loadLocal()!)
     expect(restored.guideMove).toBeUndefined()
@@ -413,13 +417,13 @@ describe('Guided play, practice and hints', () => {
     expect(g.guideMove).toBeUndefined()
     g.act('hint')
     expect(g.screen).toBe('shop')
-    g.save.seeds = balance.boosterCostSeeds.hint
+    g.save.sparks = balance.boosterCostSparks.hint
     g.act('buy')
     expect(g.hint).toEqual(solve(g.board)![0])
     g.act('playHint')
     step(g,motion.pour)
     expect(g.moves).toBe(2)
-    expect(g.save.seeds).toBe(0)
+    expect(g.save.sparks).toBe(0)
   })
 
   it('replays the training without touching a suspended game or charging twice', () => {
@@ -459,5 +463,32 @@ describe('Guided play, practice and hints', () => {
     g.act('hint')
     expect(g.screen).toBe(count?'play':'shop')
     if(count)expect(g.guideMove).toEqual({from:6,to:3})
+  })
+})
+
+describe('Feedback in normal play',()=>{
+  it.each(['ru','en'] as const)('explains invalid moves and never consumes a turn in %s',lang=>{
+    const g=enter(4)
+    g.save.settings.lang=lang
+    const ru=lang==='ru'
+    g.tapFlask(3)
+    expect(g.state().toast).toBe(ru?'Колба пустая — выбери колбу с зельем':'Empty flask — choose one with potion')
+    expect(g.shake).toBe(3)
+    g.tapFlask(0)
+    expect(g.state().toast).toBe('')
+    g.tapFlask(1)
+    expect(g.state().toast).toBe(ru?'Колба заполнена':'This flask is full')
+    expect(g.shake).toBe(1)
+    expect(g.moves).toBe(0)
+    expect(g.selected).toBe(1)
+    g.tapFlask(3)
+    step(g,motion.pour)
+    g.tapFlask(0)
+    g.tapFlask(3)
+    expect(g.state().toast).toBe(ru?'Сверху другой цвет':'Different colour on top')
+    expect(g.shake).toBe(3)
+    expect(g.moves).toBe(1)
+    step(g,1900)
+    expect(g.state().toast).toBe('')
   })
 })

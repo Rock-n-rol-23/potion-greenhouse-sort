@@ -20,7 +20,7 @@ function note(bus: AudioNode, time: number, hz: number, volume: number, length: 
 }
 
 // Render the original loop once. No timer or frame-by-frame music scheduling.
-async function greenhouseLoop() {
+async function moonLoop() {
   const rate = 24000
   const bar = 4
   const roots = [0, 4, 1, 3, 4, 2, 1, 3]
@@ -89,7 +89,7 @@ export class AudioEngine {
     if (ctx.state !== 'running') void ctx.resume().catch(() => {})
     if (!this.loopStarted && this.music) {
       this.loopStarted = true
-      void greenhouseLoop().then(buffer => {
+      void moonLoop().then(buffer => {
         if (!this.musicBus || ctx.state === 'closed') return
         const source = ctx.createBufferSource()
         source.buffer = buffer
@@ -159,7 +159,7 @@ export class AudioEngine {
     note(bus, t, hz * 2.81, 0.015, 0.17)
   }
 
-  bloom() {
+  chime() {
     const bus = this.bus
     if (!bus) return
     const t = bus.context.currentTime

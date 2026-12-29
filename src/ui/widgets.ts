@@ -1,8 +1,8 @@
-import {type Ctx,clamp,cream,gradient,ink,label,leaf,oval,path,rect,seed,star,vertical} from '../view/paint'
+import {type Ctx,clamp,cream,gradient,ink,label,oval,path,rect,spark,star,vertical} from '../view/paint'
 import type {Buttons} from '../view/layout'
 import motion from '../config/motion.json'
 
-export const dark='#2A2118', teal='#16514b'
+export const dark='#261c40', teal='#483473'
 type Tone='green'|'gold'|'blue'|'paper'|'muted'
 const paints={
   green:['#a7ed73','#5CCB5F','#45af57'],
@@ -44,16 +44,17 @@ export class Panel{
       rect(c,-1,24,2,height-48,1,'#b36a4555')
       c.translate(-half,0)
     }
-    rect(c,-155,8,310,59,23,vertical(c,6,65,'#397368','#164948','#15343f'),'#522b25',2)
+    rect(c,-155,8,310,59,23,vertical(c,6,65,'#624993','#332763','#1b1841'),'#522b25',2)
     rect(c,-150,13,300,49,18,null,'#a99d69',1.25)
     for(const side of [-1,1]){
       c.save();c.scale(side,1)
-      leaf(c,151,20,-.5,29,'#3c6f40','#acd755')
-      leaf(c,150,24,1.15,28,'#22583e','#8ab852')
-      star(c,142,37,6,'#ffe082')
+      star(c,132,26,3,'#deaaff')
+      star(c,140,37,9,'#ffe082')
+      star(c,140,37,5,'#fff9db')
+      star(c,129,46,3,'#ffedcc')
       c.restore()
     }
-    label(c,title,0,36,title.length>19?21:24,cream,256,900,'#10343c')
+    label(c,title,0,36,title.length>19?21:24,cream,256,900,'#171233')
   }
   right(){
     if(!this.wide)return
@@ -105,15 +106,15 @@ export class Panel{
     const {c}=this
     rect(c,-125,y-7,250,14,7,'#c49c6b','#72462e',1.5)
     const n=clamp(got/total)*246
-    if(n>0)rect(c,-123,y-5,n,10,5,vertical(c,y-5,10,'#b4ed63','#50b559'))
+    if(n>0)rect(c,-123,y-5,n,10,5,vertical(c,y-5,10,'#c9abff','#7056d9'))
     star(c,120,y,10,'#fff0a0')
   }
-  seeds(n:number,y:number,size=1){
+  sparks(n:number,y:number,size=1){
     const {c}=this
     c.save();c.translate(0,y);c.scale(size,size)
-    rect(c,-46,-17,92,34,17,'#204b44','#d79849',2)
-    seed(c,-23,0)
-    label(c,'+'+n,12,0,19,'#ffe088',53)
+    rect(c,-46,-17,92,34,17,'#281e52','#d79849',2)
+    spark(c,23,0)
+    label(c,'+'+n,-11,0,19,'#ffe088',53)
     c.restore()
   }
 }

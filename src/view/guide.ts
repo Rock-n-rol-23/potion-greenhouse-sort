@@ -4,25 +4,26 @@ import motion from '../config/motion.json'
 import {clamp,glow,ink,label,oval,path,rect,star,tau,vertical,type Ctx} from './paint'
 
 type Point = Pick<Bounds,'x'|'y'>
-type Marker = Point & {r:number, box:Bounds, top:number, bottom:number, ceiling:number}
+type Marker = Point & {step:1|2, r:number, box:Bounds, top:number, bottom:number, ceiling:number}
 
 // A badge sits above the neck if possible. In packed rows it shares the
 // empty neck area, leaving all four layers and the banner readable.
-function marker(spots:Bounds[], flask:Bounds, potY:number, lift:number):Marker {
+function marker(spots:Bounds[], flask:Bounds, guideBottom:number, lift:number, step:1|2):Marker {
   const r=clamp(flask.w*.31,11,15)
-  let ceiling=potY+9
+  let ceiling=guideBottom+9
   for(const spot of spots){
     if(spot.y<flask.y)ceiling=Math.max(ceiling,spot.y+spot.h/2+1)
   }
   const rise=Math.min(lift,Math.max(0,flask.y-flask.h/2-ceiling-r))
   const box={...flask,y:flask.y-rise}
   const top=box.y-box.h/2, bottom=box.y+box.h/2
-  return {x:box.x,y:Math.max(ceiling+r+1,top-r-4),r,box,top,bottom,ceiling}
+  return {step,x:box.x,y:Math.max(ceiling+r+1,top-r-4),r,box,top,bottom,ceiling}
 }
 
-export function guidePlan(spots:Bounds[], move:Move, potY:number, lift:number){
-  const from=marker(spots,spots[move.from],potY,lift)
-  const to=marker(spots,spots[move.to],potY,0)
+export function guidePlan(spots:Bounds[], move:Move, guideBottom:number, lift:number){
+  // Numbers belong to the pour direction. Selection only changes the glow.
+  const from=marker(spots,spots[move.from],guideBottom,lift,1)
+  const to=marker(spots,spots[move.to],guideBottom,0,2)
   const sameRow=spots[move.from].y===spots[move.to].y
   const right=to.x>from.x?1:-1
   if(sameRow){
@@ -130,14 +131,14 @@ function highlight(c:Ctx,m:Marker,active:boolean,pulse:number){
   c.restore()
 }
 
-function badge(c:Ctx,m:Marker,n:number,active:boolean,pulse:number){
+function badge(c:Ctx,m:Marker,active:boolean,pulse:number){
   const {x,y,r}=m
   if(active)glow(c,x,y,r*2.25,'#ffba2180')
   oval(c,x,y+1,r+1,r+1,'#241b3b','#241b3b',2)
   const fill=active?vertical(c,y-r,r*2,'#fff5b5','#ffda45','#ff9624')
     :vertical(c,y-r,r*2,'#ddfeff','#75eafd','#3795d6')
   oval(c,x,y,r,r,fill,active?'#fff6ba':'#cdfcff',1.5)
-  label(c,String(n),x,y+.5,r*1.37,ink,r*1.6,900)
+  label(c,String(m.step),x,y+.5,r*1.37,ink,r*1.6,900)
   if(active)star(c,x+r*.76,y-r*.76,4+2*pulse,'#fff9ce')
 }
 
@@ -166,7 +167,7 @@ export function drawGuide(c:Ctx,plan:ReturnType<typeof guidePlan>,spots:Bounds[]
   highlight(c,second?from:to,false,pulse)
   highlight(c,second?to:from,true,pulse)
   arrow(c,points,t)
-  badge(c,from,1,!second,pulse)
-  badge(c,to,2,second,pulse)
+  badge(c,from,!second,pulse)
+  badge(c,to,second,pulse)
   prompt(c,second?to.box:from.box,spots,floor,t)
 }

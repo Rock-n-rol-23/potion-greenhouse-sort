@@ -5,7 +5,7 @@ import { amount, canSelect, pour, won, deadlock, complete } from './core/rules'
 import { unlock } from './core/mechanics'
 import { solve, shuffle } from './core/solver'
 import { balance, buyBooster, grantBooster, useBooster, winCampaign, type Booster, type WinReward } from './core/economy'
-import { grow, meta } from './core/meta'
+import { lightStar, meta } from './core/meta'
 import { canDaily, dailyLevel, endlessLevel, today, visit, winDaily } from './core/daily'
 import { Ads, type Placement } from './services/ads'
 import { Analytics } from './services/analytics'
@@ -18,7 +18,7 @@ import { Practice } from './ui/practice'
 import type { Buttons } from './view/layout'
 
 export const levels = pack.levels as Level[]
-export type Screen = 'play'|'pause'|'home'|'garden'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
+export type Screen = 'play'|'pause'|'home'|'observatory'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
 type Pouring = Move & {start:number, next:Flask[], count:number, sound:boolean}
 type Snapshot = {board:Flask[],moves:number}
 export const boosters:Booster[] = ['undo','hint','extraFlask']
@@ -40,7 +40,7 @@ export class Game {
   pouring?:Pouring
   hint?:Move
   practice=new Practice()
-  private advice?:{board:Flask[],path:Move[]|null,alternatives:Map<number,Move>}
+  private advice?:{board:Flask[],move?:Move}
   busyAd=false
   private queued=-1
   private history:Snapshot[]=[]
@@ -50,9 +50,9 @@ export class Game {
   combo=0
   lastReveal=-1
   revealedAt=-Infinity
-  blooms=new Map<number,number>()
+  litStars=new Map<number,number>()
   victory=-Infinity
-  reward:WinReward={seeds:0,chest:null,letter:null}
+  reward:WinReward={sparks:0,chest:null,letter:null}
   doubled=false
   chestBonus=false
   learned:Mechanic='hidden'
@@ -60,7 +60,7 @@ export class Game {
   letter=0
   zone=1
   portrait=-1
-  grownAt=-Infinity
+  litAt=-Infinity
   adEnd=0
   demoDone?:(ok:boolean)=>void
   toast=''
@@ -109,22 +109,10 @@ export class Game {
   // Solve once for a position, never once per animation frame.
   private suggestedMove():Move|undefined{
     if(this.advice?.board!==this.board){
-      this.advice={board:this.board,path:solve(this.board),alternatives:new Map()}
+      this.advice={board:this.board,move:solve(this.board)?.[0]}
     }
-    const {path,alternatives}=this.advice
-    const first=path?.[0],from=this.selected
-    if(!first||!this.teaching||from<0||from===first.from)return first
-    // Accept equivalent openings in the introductory puzzles, including
-    // either of the two matching flasks on the first level.
-    if(!alternatives.has(from)){
-      let move=first
-      for(let to=0;to<this.board.length;to++){
-        if(!amount(this.board,from,to))continue
-        if(solve(pour(this.board,from,to))?.length===path!.length-1){move={from,to};break}
-      }
-      alternatives.set(from,move)
-    }
-    return alternatives.get(from)
+    // Both markers belong to the move, never to the highlighted flask.
+    return this.advice.move
   }
   get guideMove():Move|undefined{
     if(this.screen!=='play'||this.pouring||this.pendingWin)return
@@ -169,7 +157,7 @@ export class Game {
   private say(ru:string,en:string){this.toast=this.tr(ru,en);this.toastUntil=now()+1800}
   private start(level:Level,daily=''){
     this.level=level;this.daily=daily;this.board=level.flasks
-    this.colors=this.colorList();this.history=[];this.blooms.clear()
+    this.colors=this.colorList();this.history=[];this.litStars.clear()
     this.moves=this.extra=this.combo=0;this.used=[]
     this.selected=this.queued=this.shake=-1;this.hint=this.pouring=undefined
     this.victory=this.revealedAt=-Infinity;this.doubled=this.chestBonus=false
@@ -188,6 +176,7 @@ export class Game {
       return
     }
     this.markPlay()
+    this.toastUntil=0
     if(this.selected===i){this.selected=-1;return}
     // Following marker 1 should always choose that flask, even if the
     // previously selected flask could pour into it in the reverse direction.
@@ -197,10 +186,23 @@ export class Game {
       this.pouring={start:t,from,to:i,count,next:pour(this.board,from,i),sound:false}
       this.selected=-1;this.hint=undefined;return
     }
-    if(canSelect(this.board[i])){
+    const target=this.board[i]
+    if(!canSelect(target)||from>=0){
+      this.shake=i;this.shakenAt=t
+      if(!this.teaching){
+        if(target.frozen)this.say('Сначала растопи лёд','Melt the ice first')
+        else if(target.curtain)this.say('Сначала открой штору','Open the curtain first')
+        else if(target.layers.length===target.capacity)this.say('Колба заполнена','This flask is full')
+        else if(from<0&&!target.layers.length)this.say('Колба пустая — выбери колбу с зельем','Empty flask — choose one with potion')
+        else if(target.fixedColor)this.say('Нужен цвет печати','Match the seal colour')
+        else this.say('Сверху другой цвет','Different colour on top')
+      }
+    }
+    // As before, a selectable, incompatible target becomes the new source.
+    if(canSelect(target)){
       this.selected=i;this.selectedAt=t;this.audio.tap()
       if(this.level.id===1)this.stats.track('ftue_step',{step:'target'})
-    } else {this.shake=i;this.shakenAt=t}
+    }
   }
   tick(t:number){
     if(this.hostPaused&&!this.demoDone)return
@@ -220,25 +222,25 @@ export class Game {
     if(revealed){this.lastReveal=p.from;this.revealedAt=t}
     const sealed=this.board[p.to]
     if(complete(sealed)){
-      this.blooms.set(sealed.layers[0],t)
+      this.litStars.set(sealed.layers[0],t)
       this.audio.complete(Math.min(++this.combo,5))
-      this.audio.bloom()
+      this.audio.chime()
     } else this.combo=0
     const queued=this.queued;this.queued=-1
     if(won(this.board)){
       this.pendingWin=true;this.victory=t;this.sync();this.audio.win()
       if(this.inBonus){
         // Keep the completed campaign cursor separate from the repeatable series.
-        this.reward={seeds:0,chest:null,letter:null}
+        this.reward={sparks:0,chest:null,letter:null}
         if(this.level.id===this.nextBonus&&this.level.id<Number.MAX_SAFE_INTEGER){
           this.save.endlessLevel=this.level.id+1
-          this.reward.seeds=balance.seedsPerWin[this.level.difficulty]+(this.used.length?0:balance.noBoosterBonus)
-          this.save.seeds+=this.reward.seeds
+          this.reward.sparks=balance.sparksPerWin[this.level.difficulty]+(this.used.length?0:balance.noBoosterBonus)
+          this.save.sparks+=this.reward.sparks
         }
-      }else this.reward=this.daily?{seeds:winDaily(this.save,this.daily),chest:null,letter:null}
+      }else this.reward=this.daily?{sparks:winDaily(this.save,this.daily),chest:null,letter:null}
         :winCampaign(this.save,this.level,this.used.length>0)
       this.persist()
-      this.stats.track(this.daily?'daily_complete':'level_complete',{seeds:this.reward.seeds})
+      this.stats.track(this.daily?'daily_complete':'level_complete',{sparks:this.reward.sparks})
       if(this.level.id===1)this.stats.track('ftue_step',{step:'victory'})
     }else if(deadlock(this.board)){
       this.stats.track('level_fail_deadlock');this.go('deadlock')
@@ -246,7 +248,7 @@ export class Game {
     }else if(queued>=0)this.tapFlask(queued)
   }
   private clearSelection(){
-    this.hint=undefined;this.selected=-1;this.blooms.clear();this.revealedAt=-Infinity;this.combo=0
+    this.hint=undefined;this.selected=-1;this.litStars.clear();this.revealedAt=-Infinity;this.combo=0
   }
   private addExtra(){
     this.extra++
@@ -293,7 +295,7 @@ export class Game {
     this.markPlay()
   }
   get adKey(){return this.daily||String(this.level.id)}
-  canDouble(){return !this.doubled&&this.reward.seeds>0&&this.ads.canReward(this.daily?'daily':'win',this.adKey)}
+  canDouble(){return !this.doubled&&this.reward.sparks>0&&this.ads.canReward(this.daily?'daily':'win',this.adKey)}
   private demo(){
     this.open('ad');this.adEnd=now()+adConfig.demoSec*1000
     return new Promise<boolean>(resolve=>{
@@ -315,8 +317,7 @@ export class Game {
   private async next(){
     if(this.daily||(this.atEnd&&!this.inBonus)){this.go('home');return}
     if(!this.demoNoAds&&await this.ad(()=>this.ads.interstitial(this.level.id)))this.stats.track('interstitial_shown')
-    if(this.level.id===3&&!this.preview)this.go('home')
-    else this.start(this.inBonus?endlessLevel(levels,this.nextBonus):levels[this.save.level-1])
+    this.start(this.inBonus?endlessLevel(levels,this.nextBonus):levels[this.save.level-1])
   }
   act(id:string){
     if(id==='close'&&this.screen==='ad'){this.demoDone?.(now()>=this.adEnd);return}
@@ -370,14 +371,14 @@ export class Game {
       case 'next':void this.next();break
       case 'double':
         if(this.canDouble())void this.rewarded(this.daily?'daily':'win',()=>{
-          this.save.seeds+=this.reward.seeds;this.doubled=true
+          this.save.sparks+=this.reward.sparks;this.doubled=true
         });break
-      case 'garden':
-        this.zone=this.save.meta>=8?2:1;this.portrait=-1;this.grownAt=-Infinity;this.open('garden');break
+      case 'observatory':
+        this.zone=this.save.meta>=8?2:1;this.portrait=-1;this.litAt=-Infinity;this.open('observatory');break
       case 'zone':if(this.save.meta>=8){this.zone=3-this.zone;this.portrait=-1}break
-      case 'grow':{
-        if(this.zone!==meta.steps[this.save.meta]?.zone||!grow(this.save))break
-        this.grownAt=now();this.persist();this.audio.bloom()
+      case 'lightStar':{
+        if(this.zone!==meta.steps[this.save.meta]?.zone||!lightStar(this.save))break
+        this.litAt=now();this.persist();this.audio.chime()
         this.stats.track('meta_step',{step:this.save.meta})
         this.portrait=meta.familiars.findIndex(f=>f.unlockStep===this.save.meta)
         if(this.portrait>=0)this.stats.track('familiar_unlock',{id:meta.familiars[this.portrait].id})
@@ -433,6 +434,6 @@ export class Game {
   state(){
     return {screen:this.screen,level:this.level.id,board:this.board,selected:this.selected,
       busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons,
-      hint:this.hint,guideMove:this.guideMove,teaching:this.teaching}
+      hint:this.hint,guideMove:this.guideMove,teaching:this.teaching,toast:now()<this.toastUntil?this.toast:''}
   }
 }

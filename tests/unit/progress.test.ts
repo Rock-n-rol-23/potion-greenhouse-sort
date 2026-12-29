@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { canDaily, dailyLevel, today, visit, winDaily } from '../../src/core/daily'
 import { balance, buyBooster, grantBooster, useBooster, winCampaign } from '../../src/core/economy'
-import { grow, meta } from '../../src/core/meta'
+import { lightStar, meta } from '../../src/core/meta'
 import { chooseSave, loadLocal, newSave, saveLocal, SAVE_KEY } from '../../src/core/save'
 import type { Difficulty, Level } from '../../src/core/state'
 import { solve } from '../../src/core/solver'
@@ -22,13 +22,13 @@ function level(id: number, difficulty: Difficulty = 'easy'): Level {
 describe('Campaign rewards and shop', () => {
   it('awards difficulty amounts and one bonus for unassisted clears', () => {
     const s = newSave('ru')
-    for (const [difficulty, expected] of Object.entries(balance.seedsPerWin)) {
+    for (const [difficulty, expected] of Object.entries(balance.sparksPerWin)) {
       for (const boosted of [true, false]) {
         const win = winCampaign(s, level(s.level, difficulty as Difficulty), boosted)
-        expect(win.seeds).toBe(expected + (boosted ? 0 : 1))
+        expect(win.sparks).toBe(expected + (boosted ? 0 : 1))
       }
     }
-    expect(balance.seedsPerWin).toEqual({ tutorial: 1, easy: 1, medium: 1, hard: 2, superhard: 3 })
+    expect(balance.sparksPerWin).toEqual({ tutorial: 1, easy: 1, medium: 1, hard: 2, superhard: 3 })
   })
 
   it('awards 14 chests and 4 letters over 72 clears, including after a save is reloaded', () => {
@@ -40,18 +40,18 @@ describe('Campaign rewards and shop', () => {
       expect(!!win.chest).toBe(id % 5 === 0)
       if (win.chest) {
         chests++
-        const { booster, seeds } = win.chest
+        const { booster, sparks } = win.chest
         expect(s.boosters[booster]).toBe(before.boosters[booster] + 1)
-        expect(s.seeds).toBe(before.seeds + win.seeds + seeds)
+        expect(s.sparks).toBe(before.sparks + win.sparks + sparks)
       }
       const reloaded = chooseSave(s, null)!
-      expect(winCampaign(reloaded, level(id), true)).toEqual({ seeds: 0, chest: null, letter: null })
+      expect(winCampaign(reloaded, level(id), true)).toEqual({ sparks: 0, chest: null, letter: null })
       expect(reloaded).toEqual(s)
     }
     expect(chests).toBe(14)
     expect(s.letters).toEqual([8, 16, 24, 32])
     expect(s.level).toBe(73)
-    expect(winCampaign(s, level(73), false).seeds).toBe(0)
+    expect(winCampaign(s, level(73), false).sparks).toBe(0)
   })
 
   it('does not skip campaign levels', () => {
@@ -63,16 +63,16 @@ describe('Campaign rewards and shop', () => {
   it('checks inventory and charges only on a successful purchase', () => {
     const s = newSave('en')
     expect(s.boosters).toEqual({ undo: 3, hint: 2, extraFlask: 1 })
-    expect(balance.boosterCostSeeds).toEqual({ undo: 2, hint: 3, extraFlask: 5 })
+    expect(balance.boosterCostSparks).toEqual({ undo: 2, hint: 3, extraFlask: 5 })
     for (const key of ['undo', 'hint', 'extraFlask'] as const) {
       for (let n = s.boosters[key]; n > 0; n--) expect(useBooster(s, key)).toBe(true)
       expect(useBooster(s, key)).toBe(false)
-      s.seeds = balance.boosterCostSeeds[key] - 1
+      s.sparks = balance.boosterCostSparks[key] - 1
       expect(buyBooster(s, key)).toBe(false)
       expect(s.boosters[key]).toBe(0)
-      s.seeds++
+      s.sparks++
       expect(buyBooster(s, key)).toBe(true)
-      expect(s.seeds).toBe(0)
+      expect(s.sparks).toBe(0)
       grantBooster(s, key)
       expect(s.boosters[key]).toBe(2)
     }
@@ -81,23 +81,23 @@ describe('Campaign rewards and shop', () => {
 
   it('charges for each step in order and unlocks four companions across two zones', () => {
     const s = newSave('ru')
-    expect(grow(s)).toBe(false)
+    expect(lightStar(s)).toBe(false)
     expect(s.meta).toBe(0)
     expect(meta.zones).toHaveLength(2)
     expect(meta.steps).toHaveLength(16)
     for (const step of meta.steps) {
       expect(step.zone).toBe(step.id <= 8 ? 1 : 2)
-      expect(step.costSeeds).toBeGreaterThanOrEqual(3)
-      expect(step.costSeeds).toBeLessThanOrEqual(8)
-      s.seeds = step.costSeeds
-      expect(grow(s)).toBe(true)
-      expect(s.seeds).toBe(0)
+      expect(step.costSparks).toBeGreaterThanOrEqual(3)
+      expect(step.costSparks).toBeLessThanOrEqual(8)
+      s.sparks = step.costSparks
+      expect(lightStar(s)).toBe(true)
+      expect(s.sparks).toBe(0)
       expect(s.meta).toBe(step.id)
       expect(s.familiars).toEqual(meta.familiars.filter(f => f.unlockStep <= step.id).map(f => f.id))
     }
-    s.seeds = 100
-    expect(grow(s)).toBe(false)
-    expect(s.seeds).toBe(100)
+    s.sparks = 100
+    expect(lightStar(s)).toBe(false)
+    expect(s.sparks).toBe(100)
     expect(s.familiars).toHaveLength(4)
   })
 })
@@ -124,7 +124,7 @@ describe('Calendar', () => {
       const before = structuredClone(s)
       const reward = visit(s, today(new Date(2026, 11, 25 + i)))!
       expect(reward).toEqual(meta.streakRewards[i % 7])
-      expect(s.seeds - before.seeds).toBe(reward.seeds)
+      expect(s.sparks - before.sparks).toBe(reward.sparks)
       const key = reward.booster
       if (key) expect(s.boosters[key] - before.boosters[key]).toBe(1)
     }
@@ -143,7 +143,7 @@ describe('Calendar', () => {
     expect(winDaily(s, '2026-12-27')).toBe(0)
     expect(winDaily(s, '2026-12-29')).toBe(5)
     expect(s.level).toBe(10)
-    expect(s.seeds).toBe(10)
+    expect(s.sparks).toBe(10)
   })
 
   it('makes reproducible daily puzzles with unchanged solution length', () => {
@@ -189,7 +189,7 @@ describe('Saves', () => {
     const s = newSave('ru')
     visit(s, '2026-12-28')
     winCampaign(s, level(1), false)
-    expect(grow(s)).toBe(true)
+    expect(lightStar(s)).toBe(true)
     s.seen.push('hidden')
     s.settings.symbols = true
     useBooster(s, 'hint')
@@ -222,7 +222,7 @@ describe('Saves', () => {
 
   it('migrates v0 and older v1 checkpoints', () => {
     const s = chooseSave({ version: 0, level: 9, seeds: 18 }, null)!
-    expect(s).toEqual({ ...newSave('en'), level: 9, seeds: 18, letters: [8] })
+    expect(s).toEqual({ ...newSave('en'), level: 9, sparks: 18, letters: [8] })
     expect(chooseSave(null, { ...s, seen: undefined })).toEqual(s)
   })
 
@@ -233,7 +233,7 @@ describe('Saves', () => {
     expect(chooseSave(cloud, local)).toEqual(cloud)
     expect(chooseSave(local, { ...cloud, level: 8 })).toEqual(local)
     expect(chooseSave(local, { ...cloud, level: 8, updatedAt: 201 })?.settings.lang).toBe('ru')
-    for (const bad of [{ seeds: -1 }, { meta: 17 }, { boosters: null }, { settings: {} }, { level: 74 }]) {
+    for (const bad of [{ sparks: -1 }, { meta: 17 }, { boosters: null }, { settings: {} }, { level: 74 }]) {
       expect(chooseSave(local, { ...cloud, ...bad })).toEqual(local)
     }
   })

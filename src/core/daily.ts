@@ -17,7 +17,7 @@ export function visit(s: SaveData, date = today()): Reward | null {
   s.streak = consecutive ? s.streak + 1 : 1
   s.lastVisitDate = date
   const reward = meta.streakRewards[(s.streak - 1) % meta.streakRewards.length]
-  s.seeds += reward.seeds
+  s.sparks += reward.sparks
   if (reward.booster) grantBooster(s, reward.booster)
   return reward
 }
@@ -29,8 +29,8 @@ export function canDaily(s: SaveData, date = today()): boolean {
 export function winDaily(s: SaveData, date = today()): number {
   if (!canDaily(s, date)) return 0
   s.dailyDoneDate = date
-  s.seeds += balance.dailySeeds
-  return balance.dailySeeds
+  s.sparks += balance.dailySparks
+  return balance.dailySparks
 }
 
 /**

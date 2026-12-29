@@ -20,8 +20,29 @@ export interface PlatformAdapter {
   onPause?(listener: (paused: boolean) => void): void
 }
 
-export function language(locale?: string): 'ru' | 'en' {
-  return /^ru([-_]|$)/i.test(locale || globalThis.navigator?.language || '') ? 'ru' : 'en'
+type Language = SaveData['settings']['lang']
+
+function supported(locale?: string | null): Language | undefined {
+  const code = locale?.trim().toLowerCase().split(/[-_]/, 1)[0]
+  return code === 'ru' || code === 'en' ? code : undefined
+}
+
+export function language(locale?: string): Language {
+  const browser = globalThis.navigator
+  return supported(locale) ?? supported(browser?.language || browser?.languages?.[0]) ?? 'en'
+}
+
+// An automatically detected language may be present in older saves too.
+// Only an explicit switch in the game should override the next launch.
+export function launchLanguage(
+  platform: Pick<PlatformAdapter, 'getLang'>,
+  settings?: SaveData['settings'],
+  preview?: string | null
+): Language {
+  if (settings?.languageChosen === true) return settings.lang
+  const requested = supported(preview)
+  if (requested) return requested
+  try { return platform.getLang() } catch { return language() }
 }
 
 // SDK failures, ad blockers or connectivity loss must never lock the board.

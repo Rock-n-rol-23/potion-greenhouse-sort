@@ -1,4 +1,4 @@
-import { type Ctx, clamp, glow, gold, gradient, ink, oval, path, star, vertical } from './paint'
+import { type Ctx, clamp, glow, gold, gradient, ink, oval, path, rect, star, vertical } from './paint'
 
 const fur = '#fff0ca'
 const brown = '#482837'
@@ -92,12 +92,11 @@ function hedgehog(c: Ctx, t: number) {
   eyes(c, 14, -2, 4.8, t + 300, '#ed8972')
   nose(c, 5, 5.7)
   c.restore()
-  // A blackberry cupped in its paws.
-  path(c, 'M0 26 Q-10 25 -8 19 Q0 19 0 26 Q5 19 10 22 Q7 27 0 26', '#92c846', '#416b46', 1.5)
-  for (const [x, y] of [[-4, 27], [3, 27], [0, 33]]) {
-    oval(c, x, y, 4.7, 4.7, '#744099', '#392341', 1.5)
-    oval(c, x - 1, y - 1, 1.5, 1.5, '#e0bccf')
-  }
+  // The first constellation, now small enough to hold.
+  glow(c, 0, 28, 20, '#ffbb367f')
+  path(c, 'M-10 33L-13 22L-6 26L0 18L6 26L13 22L10 33Z', vertical(c, 21, 12, '#fffcb9', gold, '#fb832c'), '#6c311c', 2)
+  rect(c, -10, 32, 20, 4, 2, gold, '#6c311c', 1.4)
+  star(c, 0, 28, 5, '#2560a0')
   mirror(c, () => oval(c, 12, 28, 7, 5, '#ffcf92', brown, 2, -.35))
 }
 

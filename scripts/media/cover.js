@@ -1,6 +1,6 @@
-import { scenery, shelf } from '../../src/view/greenhouse-view'
+import { scenery, shelf } from '../../src/view/night-sky'
 import { flask } from '../../src/view/flask-view'
-import { flower, glow, leaf, oval, path, star, vertical } from '../../src/view/paint'
+import { glow, oval, path, star, vertical } from '../../src/view/paint'
 
 // A separate key-art composition. No menus, counters, store logos or HUD.
 function moon(c, x, y, radius) {
@@ -22,17 +22,20 @@ function sparkle(c, x, y, r) {
   star(c, x, y, r * .65, '#ffffff')
 }
 
-function bunch(c, x, y, direction, scale) {
+function crystals(c, x, y, direction, scale) {
   c.save()
   c.translate(x, y)
   c.scale(direction * scale, scale)
-  leaf(c, 9, 5, -1, 96, '#16625f', '#c0ff90')
-  leaf(c, 15, 10, -.4, 105, '#1b7458', '#80f1b8')
-  leaf(c, 6, 4, -1.65, 89, '#165567', '#75ecdc')
-  leaf(c, 6, 4, .4, 70, '#107363', '#dbff86')
-  flower(c, -34, -33, 27, '#ff5266', 5)
-  flower(c, 8, -9, 33, '#ffbd43', 6)
-  flower(c, -51, 1, 15, '#b798ff', 5)
+  for(const [x,y,angle,s] of [[-32,2,-.8,.6],[-12,3,-.3,1],[9,3,.32,.72]]){
+    c.save();c.translate(x,y);c.rotate(angle);c.scale(s,s)
+    glow(c,0,-45,58,'#9a8cff99')
+    path(c,'M-14 -15 L-16 -57 L0 -83 L16 -57 L14 -15 L0 0Z',vertical(c,-84,84,'#d2fcff','#6698e1','#6434b7','#1d1b63'),'#231656',3)
+    path(c,'M0 -83L16 -57L1 -43L-16 -57Z','#9cdfff')
+    path(c,'M-16 -57L0 -83L1 -43Z','#efffff')
+    path(c,'M0 0L1 -43L16 -57L14 -15Z','#574acc')
+    sparkle(c,1,-43,8)
+    c.restore()
+  }
   c.restore()
 }
 
@@ -72,8 +75,8 @@ function vignette(c) {
   path(c, 'M244 120 Q252 145 245 175', null, '#ffbe22', 14)
   path(c, 'M245 120 Q253 145 246 175', null, '#fff19c', 6)
   pouringBottle(c)
-  bunch(c, 59, 429, .9, .68)
-  bunch(c, 421, 425, -1, .85)
+  crystals(c, 59, 429, .9, .68)
+  crystals(c, 421, 425, -1, .85)
   for (const [x, y, r] of [[215, 144, 13], [276, 117, 11], [245, 176, 17], [313, 194, 12],
     [432, 260, 14], [70, 251, 17], [30, 172, 7], [443, 51, 18], [204, 394, 12], [177, 313, 10]]) {
     sparkle(c, x, y, r)
@@ -88,7 +91,7 @@ function icon(c) {
   c.rotate(.4)
   flask(c, { capacity: 4, layers: [2, 8, 7, 4] }, { x: 0, y: 0, w: 175, h: 374 }, false)
   c.restore()
-  bunch(c, 349, 388, -1, 1.24)
+  crystals(c, 349, 388, -1, 1.24)
   sparkle(c, 398, 157, 28)
   sparkle(c, 105, 291, 23)
   sparkle(c, 220, 66, 15)

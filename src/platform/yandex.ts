@@ -1,8 +1,8 @@
-import { SAVE_KEY as key, type SaveData } from '../core/save'
+import { SAVE_KEY as key, PREVIOUS_KEY, chooseSave, type SaveData } from '../core/save'
 import { adResult, attempt, language, loadScript, notify } from './adapter'
 import { Local } from './local'
 
-type Cloud = { [key]?: SaveData }
+type Cloud = { [key]?: SaveData, [PREVIOUS_KEY]?: unknown }
 interface Player {
   getData(keys: string[]): Promise<Cloud>
   setData(data: Cloud, flush: boolean): Promise<void>
@@ -91,11 +91,11 @@ export class Yandex extends Local {
     if (!sdk) return null
     const loaded = await attempt(async () => {
       const player = await sdk.getPlayer()
-      return { player, data: await player.getData([key]) }
+      return { player, data: await player.getData([key,PREVIOUS_KEY]) }
     }, null)
     // Never replace cloud progress with a fresh local game after a failed read.
     this.player = loaded?.player
-    return loaded?.data?.[key] ?? null
+    return chooseSave(null, loaded?.data?.[key] ?? loaded?.data?.[PREVIOUS_KEY])
   }
 
   async saveData(data: SaveData) {

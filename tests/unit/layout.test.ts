@@ -10,8 +10,8 @@ it('keeps flasks within the playing area, including both extra flasks', () => {
       const colors=new Set(level.flasks.flatMap(f=>f.layers)).size
       for(let extra=0;extra<=balance.extraFlaskMaxPerLevel;extra++){
         const n=level.flasks.length+extra
-        const {spots,gap,pitch,plants}=layout(width,height,n,colors)
-        expect(plants.length).toBe(colors)
+        const {spots,gap,pitch,stars}=layout(width,height,n,colors)
+        expect(stars.length).toBe(colors)
         expect(spots.length).toBe(n)
         expect(Math.max(...spots.map(b=>Math.abs(b.x-width/2)+b.w/2))).toBeLessThanOrEqual(Math.min(width,520)/2)
         const {w,h}=spots[0]

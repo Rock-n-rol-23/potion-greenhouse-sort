@@ -20,11 +20,15 @@ export function layout(w:number,h:number,n:number,count:number){
     return {x,y,hit}
   })
 
-  const potH=tight?clamp(h*.15,40,86):clamp(h*.18,105,triple?105:158)
-  const potY=head+potH-11, spacing=Math.min(73,(width-30)/count)
-  const plants=Array.from({length:count},(_,i)=>w/2+spacing*(i-(count-1)/2))
-  const potScale=Math.min(spacing/50,(potH-11)/98)
-  const start=potY+(tight?14:triple?16:30)
+  // All three lessons, even with both extra flasks, fit in a single row.
+  // Reserve two lines for landscape, three on narrower phones. The field
+  // must stay still throughout the pour, when the tutorial temporarily hides.
+  const minStatus=sizes.length===1?(rail?74:94):40
+  const statusH=tight?Math.max(minStatus,Math.min(h*.15,86)):clamp(h*.18,105,triple?105:158)
+  const guideBottom=head+statusH-11, spacing=Math.min(73,(width-30)/count)
+  const stars=Array.from({length:count},(_,i)=>w/2+spacing*(i-(count-1)/2))
+  const starScale=Math.min(spacing/50,(statusH-11)/98)
+  const start=guideBottom+(tight?14:triple?16:30)
   const end=rail?h-12:toolY-(tight||triple?40:47)
   const pitch=Math.min((end-start)/sizes.length,sizes.length===1?320:245)
   const rowSpace=(end-start-pitch*sizes.length)*.5
@@ -43,5 +47,5 @@ export function layout(w:number,h:number,n:number,count:number){
       hits.push({x,y,w:clamp(gap-2,44,82),h:clamp(fh+20,44,pitch-1)})
     }
   }
-  return {width,potY,plants,potScale,spots,shelves,gap,pitch,hits,tools,labels}
+  return {width,guideBottom,stars,starScale,spots,shelves,gap,pitch,hits,tools,labels}
 }

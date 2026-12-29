@@ -1,6 +1,6 @@
 import {Application,CanvasSource,Graphics,Sprite,Texture} from 'pixi.js'
 import type {Game} from '../app'
-import {scenery} from './greenhouse-view'
+import {scenery} from './night-sky'
 import {Fireflies} from './particles'
 import {board} from './board-view'
 import {drawUI} from '../ui/screens'
@@ -96,7 +96,7 @@ export class Scene{
     g.tick(t)
     const modal=g.screen!=='play'
     const changed=this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
-    if(changed||this.dirty){this.paintUntil=t+motion.stem+motion.bloom+60;this.overlayUntil=t+motion.fly+80}
+    if(changed||this.dirty){this.paintUntil=t+motion.ignite+60;this.overlayUntil=t+motion.fly+80}
     this.lights.tick(t,this.w,h)
     if(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.guideMove))){
       const c=this.field.ctx
@@ -105,7 +105,7 @@ export class Scene{
     }
     this.shadow.visible=modal
     this.ui.visible=modal||t<g.toastUntil
-    const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.grownUntil||
+    const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.litUntil||
       (this.ui.visible&&t-this.lastUI>33)
     if(this.ui.visible&&redrawUI){
       const c=this.ui.ctx
@@ -118,7 +118,7 @@ export class Scene{
     if(!modal&&(changed||this.dirty||!Object.keys(g.buttons).length))this.publish(this.view)
     this.dirty=false;this.lastBoard=g.board;this.lastScreen=g.screen;this.lastSelection=g.selected
   }
-  private get grownUntil(){return this.g.grownAt+motion.grow}
+  private get litUntil(){return this.g.litAt+motion.illuminate}
   private publish(buttons:Buttons){
     if(this.offset)for(const b of Object.values(buttons))b.x+=this.offset
     this.g.buttons=buttons

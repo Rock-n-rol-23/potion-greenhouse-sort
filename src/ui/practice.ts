@@ -77,7 +77,7 @@ function instruction(p:Practice,ru:boolean){
   const tr=(r:string,e:string)=>ru?r:e
   if(p.finished)return [
     tr('Все три урока пройдены!','All three lessons complete!'),
-    tr('Подсказка покажет ход. За победы ты получаешь семена для сада.','Hints show you a move. Win levels to earn seeds for your garden.')
+    tr('За победы получай искры. Зажигай ими звёзды в обсерватории.','Win levels to earn sparks. Light up stars in the observatory.')
   ]
   if(p.solved)return [
     tr('Отлично получилось!','Nicely done!'),

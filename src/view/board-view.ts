@@ -4,8 +4,8 @@ import {complete} from '../core/rules'
 import {layout,type Buttons} from './layout'
 import {drawGuide,guideHits,guidePlan} from './guide'
 import {guideBanner} from './guide-banner'
-import {clamp,glow,gradient,label,ink,leaf,oval,palette,path,rect,seed,star,tau,vertical,type Ctx} from './paint'
-import {plant,shelf} from './greenhouse-view'
+import {clamp,glow,label,ink,oval,palette,path,rect,spark,star,tau,vertical,type Ctx} from './paint'
+import {skyRoute,skyStar,shelf} from './night-sky'
 import {flask} from './flask-view'
 import motion from '../config/motion.json'
 
@@ -48,11 +48,11 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   const center=w/2,r=Math.min(w,520)/2,y=h<590?28:36
   const a=center-r+(w<355?45:53),b=center+r-(w<355?28:34)
   const rim=vertical(c,y-21,42,'#ffe8a2','#cb7540','#ffdc7f')
-  rect(c,a-40,y-18,80,38,19,'#132e37',ink,6)
-  rect(c,a-40,y-18,80,38,19,vertical(c,y-18,36,'#27404a','#102531'),rim,2.2)
-  seed(c,a-21,y,1.04)
-  label(c,String(g.save.seeds),a+11,y,20,'#fff3c1',40)
-  buttons.garden={x:a,y,w:80,h:44}
+  rect(c,a-40,y-18,80,38,19,'#201947',ink,6)
+  rect(c,a-40,y-18,80,38,19,vertical(c,y-18,36,'#443473','#1b133b'),rim,2.2)
+  spark(c,a-21,y,1.04)
+  label(c,String(g.save.sparks),a+11,y,20,'#fff3c1',40)
+  buttons.observatory={x:a,y,w:80,h:44}
   const title=g.daily?g.tr('Зелье дня','Daily brew'):g.tr('Уровень ','Level ')+g.level.id
   const max=Math.min(195,w-(w<355?211:244))
   const tx=Math.min(max,title.length*14)
@@ -79,7 +79,7 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
 export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   const {board:fs,colors,selected,pouring:p}=g
   if(!fs.length)return
-  const {width,plants,potY,potScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length)
+  const {stars,guideBottom,starScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length)
   const symbols=g.save.settings.symbols||colors.length>=9
   const age=t-g.victory
   const tween=clamp((t-g.started)/motion.transition)
@@ -87,18 +87,20 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   if(tween<1){c.globalAlpha=.35+.65*tween;c.translate(0,(1-tween)**2*14)}
   const guide=g.guideMove
   const rise=motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3)
-  const plan=guide?guidePlan(spots,guide,potY,selected===guide.from?rise:0):undefined
+  const plan=guide?guidePlan(spots,guide,guideBottom,selected===guide.from?rise:0):undefined
   if(guide&&plan){
-    guideBanner(c,g,w,h,btn,potY)
+    guideBanner(c,g,w,h,btn,guideBottom)
     guideHits(btn,hits,guide,plan)
   }else {
-    shelf(c,w/2,potY,Math.min(width-14,Math.max(104,plants.at(-1)!-plants[0]+90)),true)
+    // Each completed colour lights one point in this level's constellation.
+    const nodes=skyRoute(c,stars,guideBottom,h,starScale)
     for(let i=0;i<colors.length;i++){
-      const id=colors[i],elapsed=t-(g.blooms.get(id)??-Infinity)
+      const id=colors[i],elapsed=t-(g.litStars.get(id)??-Infinity)
       const done=fs.some(f=>f.layers[0]===id&&complete(f))
       const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
-      plant(c,plants[i],potY-1,potScale,palette[id],done?clamp(elapsed/(motion.stem+motion.bloom)):0,wave)
-      sparkles(c,plants[i],potY-64*potScale,elapsed/(motion.stem+motion.bloom))
+      const {x,y,r}=nodes[i]
+      skyStar(c,x,y,r,palette[id],done,clamp(elapsed/motion.ignite),wave)
+      if(done)sparkles(c,x,y,elapsed/motion.ignite)
     }
   }
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
@@ -110,13 +112,14 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     oval(c,b.x,b.y+b.h*.5-1,b.w*.6,4,'#1c122c6b')
     if(p?.from===i)continue
     const lift=i!==selected?0:plan&&guide?.from===i?b.y-plan.from.box.y:rise
-    const shake=i===g.shake?Math.sin(tau*2*clamp((t-g.shakenAt)/motion.shake))*motion.shakePx:0
-    const completed=t-(g.blooms.get(f.layers[0])??-Infinity)
+    const q=clamp((t-g.shakenAt)/motion.shake)
+    const shake=i===g.shake?Math.sin(tau*2*q)*motion.shakePx*(1-q):0
+    const completed=t-(g.litStars.get(f.layers[0])??-Infinity)
     const reveal=(t-g.revealedAt)/motion.reveal
     const vol=p?.to===i?f.layers.length+p.count*progress:undefined
     if(selected===i&&!guide)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
     flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift},symbols,{
-      volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
+      angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
       reveal:g.lastReveal===i&&reveal<1?reveal:undefined
     })
     if(complete(f))sparkles(c,b.x,b.y-b.h*.48,(completed-motion.cork)/motion.spark)

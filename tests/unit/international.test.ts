@@ -96,9 +96,9 @@ describe('CrazyGames release', () => {
     expect(game.loadingStart).not.toHaveBeenCalled()
   })
 
-  it('queues the playable state until loadingStop and falls back to English without a locale', async () => {
+  it('queues the playable state until loadingStop and falls back to the browser without a locale', async () => {
     const { portal, game } = await crazySDK()
-    expect(portal.getLang()).toBe('en')
+    expect(portal.getLang()).toBe('ru')
     portal.gameplayStart()
     expect(game.gameplayStart).not.toHaveBeenCalled()
     portal.loadingFinished()

@@ -17,32 +17,32 @@ export function useBooster(s: SaveData, key: Booster): boolean {
 }
 
 export function buyBooster(s: SaveData, key: Booster): boolean {
-  const cost = balance.boosterCostSeeds[key]
-  if (s.seeds < cost) return false
-  s.seeds -= cost
+  const cost = balance.boosterCostSparks[key]
+  if (s.sparks < cost) return false
+  s.sparks -= cost
   grantBooster(s, key)
   return true
 }
 
 export interface WinReward {
-  seeds: number
-  chest: { seeds: number, booster: Booster } | null
+  sparks: number
+  chest: { sparks: number, booster: Booster } | null
   letter: number | null
 }
 
 /** Credit the first clear atomically. The optional ad doubles only the win amount. */
 export function winCampaign(s: SaveData, level: Level, boosted: boolean): WinReward {
-  const out: WinReward = { seeds: 0, chest: null, letter: null }
+  const out: WinReward = { sparks: 0, chest: null, letter: null }
   if (s.level !== level.id || level.id > balance.campaignLevels) return out
-  out.seeds = balance.seedsPerWin[level.difficulty] + (boosted ? 0 : balance.noBoosterBonus)
-  s.seeds += out.seeds
+  out.sparks = balance.sparksPerWin[level.difficulty] + (boosted ? 0 : balance.noBoosterBonus)
+  s.sparks += out.sparks
   s.level++
 
   if (level.id % balance.chestEveryLevels === 0) {
     const n = level.id / balance.chestEveryLevels - 1
     const booster = balance.chestBoosters[n % balance.chestBoosters.length]
-    out.chest = { seeds: balance.chestSeeds, booster }
-    s.seeds += out.chest.seeds
+    out.chest = { sparks: balance.chestSparks, booster }
+    s.sparks += out.chest.sparks
     grantBooster(s, booster)
   }
   if (meta.letters.some(letter => letter.afterLevel === level.id)) {

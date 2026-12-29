@@ -56,7 +56,7 @@ try{
       if(name.startsWith('crazygames')){
         assert((await calls()).includes('start'))
         assert((await calls()).includes('save'))
-        assert(await page.evaluate(()=>!localStorage.getItem('lunovar_save_v1')))
+        assert(await page.evaluate(()=>!localStorage.getItem('lunovar_save_v2')))
       }
       // With a 640 × 360 viewport the two tutorial flasks straddle the centre.
       await page.mouse.click(247,221)
@@ -66,7 +66,7 @@ try{
       if(name!=='vk'&&name!=='itch')assert((await calls()).includes('stop'),name+' did not complete level 1')
       await page.screenshot({path:out+'/'+name+'.png'})
       if(name!=='poki'&&!name.startsWith('crazygames')){
-        const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v1')))
+        const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v2')))
         assert.equal(save.level,2)
       }
       if(name==='yandex'||name==='crazygames-full'){
@@ -74,7 +74,7 @@ try{
         // to advance, and no bonus can be granted for a failed impression.
         await page.mouse.click(460,222)
         await page.waitForFunction(()=>window.calls.includes('unavailable'),null,{timeout:4000})
-        if(name==='yandex')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v1')).seeds),3)
+        if(name==='yandex')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v2')).sparks),3)
       }
       assert.deepEqual(errors,[])
       console.log(name,await calls())

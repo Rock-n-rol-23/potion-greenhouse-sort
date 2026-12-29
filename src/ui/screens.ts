@@ -2,11 +2,11 @@ import type {Game} from '../app'
 import {balance,type Booster} from '../core/economy'
 import {meta} from '../core/meta'
 import {canDaily} from '../core/daily'
-import {garden} from '../view/garden'
+import {observatory} from '../view/observatory'
 import {familiar} from '../view/familiars'
 import {flask} from '../view/flask-view'
-import {type Ctx,clamp,flower,glow,label,leaf,oval,palette,path,rect,seed,star,tau} from '../view/paint'
-import type {Buttons} from '../view/layout'
+import {type Ctx,clamp,glow,label,oval,path,rect,spark,star,tau,vertical} from '../view/paint'
+import {layout,type Buttons} from '../view/layout'
 import motion from '../config/motion.json'
 import ads from '../config/ads.json'
 import {drawPractice} from './practice'
@@ -19,16 +19,18 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
   const elapsed=t-g.entered
   const panel=(title:string,height:number,cut=0)=>new Panel(c,buttons,w,h,height,title,elapsed,cut)
   const back=tr('Назад','Back'),home=tr('На главную','Home')
-  const growTitle=tr('Сад','Garden'),settings=tr('Настройки','Settings')
+  const skyTitle=tr('Обсерватория','Observatory'),settings=tr('Настройки','Settings')
   const daily=tr('Зелье дня','Daily brew')
-  const priceLabel=(n:number)=>n+' '+tr(n%100>=11&&n%100<=14?'семян':n%10===1?'семя':n%10>=2&&n%10<=4?'семени':'семян',n===1?'seed':'seeds')
-  const cost=meta.steps[s.meta]?.costSeeds,day=(s.streak-1)%meta.streakRewards.length
+  const priceLabel=(n:number)=>n+' '+tr(n%100>=11&&n%100<=14?'искр':n%10===1?'искра':n%10>=2&&n%10<=4?'искры':'искр',n===1?'spark':'sparks')
+  const cost=meta.steps[s.meta]?.costSparks,day=(s.streak-1)%meta.streakRewards.length
   const ok=tr('Понятно','Got it'),restart=tr('Заново','Restart')
   const dailyOpen=s.level>=balance.dailyUnlockLevel
-  const dailyText=dailyOpen?(canDaily(s)?daily:tr('Выполнено','Completed')):tr('С ур. ','Level ')+balance.dailyUnlockLevel
+  const dailyText=!dailyOpen?tr('Откроется на уровне ','Unlocks at level ')+balance.dailyUnlockLevel
+    :canDaily(s)?tr('Награда за победу','Win reward')+'  +'+priceLabel(balance.dailySparks)
+    :tr('Выполнено. Новое зелье завтра','Complete. Come back tomorrow')
   const streak=tr('День ','Day ')+(day+1)+' / 7'
-  const letterTitle=tr('Письмо садовницы','Gardener’s letter')
-  const coinText=priceLabel(s.seeds)
+  const letterTitle=tr('Письмо астронома','Astronomer’s letter')
+  const coinText=priceLabel(s.sparks)
   const adLabel=tr('Реклама','Watch ad')
   const adTone=g.platform.id==='crazygames'?'blue':'gold'
   const plainTone=g.platform.id==='crazygames'?'blue':'green'
@@ -44,23 +46,29 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'home':{
-      const p=panel(tr('Луновар','Lunovar'),g.showStore?583:525,263)
-      garden(c,0,152,294,135,s.meta,s.meta>=8?2:1,t)
-      seed(c,-113,245,.88)
+      const hasLetters=s.letters.length>0
+      const last=485+(hasLetters?58:0)
+      const p=panel(tr('Луновар','Lunovar'),last+53+(g.showStore?58:0),263)
+      observatory(c,0,152,294,135,s.meta,s.meta>=8?2:1,t)
+      spark(c,-113,245,.88)
       p.text(coinText,245,16,teal,107,800,-50)
-      p.text(growTitle+'  '+s.meta+'/'+meta.steps.length,245,15,teal,142,800,69)
+      p.text(tr('Звёзды','Stars')+'  '+s.meta+' / '+meta.steps.length,245,15,teal,142,800,69)
       p.right()
       if(g.atEnd){
         p.button('play',tr('Финал ещё раз','Replay finale'),295,'paper',-73,134)
         p.button('endless',tr('Дальше · ','Next · ')+g.nextBonus,295,'green',73,134)
       }else p.button('play',tr('Играть  ·  Уровень ','Play  ·  Level ')+s.level,295)
-      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow garden'):growTitle,355,'gold',-73,134)
+      p.button('observatory',skyTitle,355,'gold',-73,134)
       p.button('practice',practice,355,'blue',73,134)
-      p.button('streak',streak,414,'paper',-73,134)
-      p.button('daily',dailyText,414,'paper',73,134)
-      p.button('letter',tr('Письма','Letters')+'  '+s.letters.length,472,s.letters.length?'paper':'muted',-73,134)
-      p.button('settings',settings,472,'paper',73,134)
-      if(g.showStore)p.button('store',tr('Витрина · Демо','Store · Demo'),530,'blue')
+      p.button('daily','',420,dailyOpen?'paper':'muted',0,280,57)
+      if(!dailyOpen)lock(c,-112,420)
+      const dx=dailyOpen?0:13
+      p.text(daily,409,17,dark,232,800,dx)
+      p.text(dailyText,431,14,teal,dailyOpen?265:223,700,dx)
+      p.button('streak',streak,485,'paper',-73,134)
+      if(hasLetters)p.button('letter',tr('Письма','Letters')+'  '+s.letters.length,485,'paper',73,134)
+      p.button('settings',settings,last,'paper',hasLetters?0:73,hasLetters?280:134)
+      if(g.showStore)p.button('store',tr('Витрина · Демо','Store · Demo'),last+58,'blue')
       p.end();break
     }
     case 'pause':{
@@ -93,20 +101,26 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.button('close',back,371,'blue')
       p.end();break
     }
-    case 'garden':{
-      const p=panel(growTitle,565,288),zone=meta.zones[g.zone-1],next=meta.steps[s.meta]
+    case 'observatory':{
+      const p=panel(skyTitle,565,288),zone=meta.zones[g.zone-1],next=meta.steps[s.meta]
       const other=meta.zones[2-g.zone],ready=s.meta>=8
       p.text(name(zone),94,19,teal,172,800,-51)
-      seed(c,77,93,.82);p.text(String(s.seeds),94,18,dark,45,800,111)
-      garden(c,0,184,294,136,s.meta,g.zone,t,t-g.grownAt)
-      p.text(tr('Шаг ','Step ')+s.meta+' / '+meta.steps.length,274,15,teal,115,800,-89)
-      for(let j=0;j<8;j++)oval(c,4+18*j,274,6,6,s.meta>j+(g.zone-1)*8?'#64be57':'#debd82','#8f613c',1.2)
+      spark(c,77,93,.82);p.text(String(s.sparks),94,18,dark,45,800,111)
+      observatory(c,0,184,294,136,s.meta,g.zone,t,t-g.litAt)
+      p.text(tr('Звёзды ','Stars ')+s.meta+' / '+meta.steps.length,274,15,teal,115,800,-89)
+      for(let j=0;j<8;j++){
+        const lit=s.meta>j+(g.zone-1)*8
+        star(c,4+18*j,274,9,lit?'#ae6023':'#ae9abc')
+        star(c,4+18*j,274,6,lit?'#ffe44c':'#eee2e9')
+      }
       p.right()
       if(next&&next.zone===g.zone){
-        p.button('grow',name(next)+'  ·  '+priceLabel(cost),317,s.seeds>=cost?'green':'muted')
+        const ready=s.sparks>=cost
+        const action=ready?tr('Зажечь','Light')+' «'+name(next)+'»':tr('Нужно','Need')
+        p.button('lightStar',action+'  ·  '+priceLabel(cost),317,ready?'gold':'muted')
       }else if(g.zone===1){
-        p.text(tr('На мысе всё цветёт!','The cape is in full bloom!'),317,17,teal)
-      }else p.text(tr('Все растения расцвели!','Your garden is in full bloom!'),317,17,teal)
+        p.text(tr('Лунная корона сияет!','The Moon Crown shines!'),317,17,teal)
+      }else p.text(tr('Все 16 звёзд зажжены!','All 16 stars are shining!'),317,17,teal)
       for(let j=0;j<meta.familiars.length;j++){
         const f=meta.familiars[j],x=(j-1.5)*71,known=s.familiars.includes(f.id)
         oval(c,x,386,29,29,known?'#ffc865':'#eacda0',g.portrait===j?'#317c59':'#b88b5a',2)
@@ -117,48 +131,45 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       }
       const friend=meta.familiars[g.portrait]??meta.familiars.find(f=>f.unlockStep>s.meta)
       if(friend){
-        p.text(name(friend)+'  ·  '+tr('шаг ','step ')+friend.unlockStep,435,16,teal)
+        p.text(name(friend)+'  ·  '+tr('звезда ','star ')+friend.unlockStep,435,16,teal)
         if(s.meta>=friend.unlockStep)p.text(tr(friend.lineRu,friend.lineEn),460,14,dark,285,600)
-        else p.text(tr('Откроется после улучшения сада','Unlock by growing the garden'),460,14,dark,280,600)
+        else p.text(tr('Зажги звёзды, чтобы встретить друга','Light stars to meet a new friend'),460,14,dark,280,600)
       } else p.text(tr('Все друзья в сборе','All friends have arrived'),445,16,teal)
       p.button('close',back,510,'paper',-73,134)
-      p.button('zone',ready?name(other):tr('С шага 8','At step 8'),510,ready?'blue':'muted',73,134)
+      p.button('zone',ready?name(other):tr('От 8 звёзд','At 8 stars'),510,ready?'blue':'muted',73,134)
       p.end();break
     }
     case 'win':{
       const canDouble=g.canDouble(),extra=g.reward.chest||g.reward.letter
       const height=418+(canDouble?58:0)+(extra?58:0)
       const p=panel(g.daily?tr('Зелье готово!','Brew complete!'):g.atEnd&&!g.inBonus?tr('Все уровни пройдены!','Campaign complete!'):tr('Зелье готово!','Potion complete!'),height,285)
-      for(let i=0;i<12;i++){
-        const a=i*tau/12+t*.00025
-        star(c,Math.cos(a)*67,137+Math.sin(a)*46,4+Math.sin(t/210+i)*2,'#ea9f27')
-      }
-      glow(c,0,135,64,'#ffc53d83')
-      leaf(c,-4,156,-1.8,45,'#216f49','#a3cc56');leaf(c,2,153,1.43,48,'#287053','#b8e265')
-      flower(c,0,135,36,palette[g.colors.at(-1)??7],7)
-      const reward=g.reward.seeds*(g.doubled?2:1)
-      if(reward)p.seeds(reward,206,1.15)
+      moonMedal(c,0,133,1,t)
+      const reward=g.reward.sparks*(g.doubled?2:1)
+      if(reward)p.sparks(reward,206,1.15)
       else p.text(tr('Уровень пройден','Level complete'),206,19,teal)
       if(cost){
-        p.text(name(meta.steps[s.meta])+'   '+s.seeds+' / '+cost,248,16,teal)
-        p.progress(271,s.seeds,cost)
-      }else p.text(tr('Сад полностью восстановлен','Garden restored'),255,16,teal)
-      const seedOrigin={x:p.x,y:p.y+206*p.scale}
+        const left=cost-s.sparks
+        const progress=left<=0?tr('Можно зажечь звезду!','Ready to light a star!')
+          :tr('До новой звезды ещё '+priceLabel(left),priceLabel(left)+' to the next star')
+        p.text(progress,243,17,teal,286)
+        p.progress(266,s.sparks,cost)
+      }else p.text(tr('Все 16 звёзд зажжены!','All 16 stars are shining!'),251,17,teal)
+      const origin={x:p.x,y:p.y+206*p.scale}
       p.right()
       let y=309
       if(extra){
         p.button(g.reward.chest?'chest':'letter',g.reward.chest?tr('Открыть сундук','Open chest'):letterTitle,y,'gold')
         y+=58
       }
-      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow the garden'):growTitle,y,'blue')
-      y+=58;p.button('next',g.daily||(g.atEnd&&!g.inBonus)||g.level.id===3?home:tr('Дальше','Next'),y,plainTone)
-      if(canDouble){y+=58;p.button('double',adLabel+'  ·  +'+priceLabel(g.reward.seeds),y,adTone)}
+      p.button('observatory',cost&&s.sparks>=cost?tr('В обсерваторию','Visit observatory'):skyTitle,y,'blue')
+      y+=58;p.button('next',g.daily||(g.atEnd&&!g.inBonus)?home:tr('Дальше','Next'),y,plainTone)
+      if(canDouble){y+=58;p.button('double',adLabel+'  ·  +'+priceLabel(g.reward.sparks),y,adTone)}
       p.end()
       if(elapsed<motion.fly){
         const dest=w/2-Math.min(w,520)/2+32
         for(let i=0;i<reward;i++){
           const f=clamp((elapsed/motion.fly-i*.1)/(1-.1*i))
-          seed(c,seedOrigin.x+(dest-seedOrigin.x)*f+Math.sin(Math.PI*f)*42, seedOrigin.y*(1-f)+36*f,.9)
+          spark(c,origin.x+(dest-origin.x)*f+Math.sin(Math.PI*f)*42, origin.y*(1-f)+36*f,.9)
         }
       }
       break
@@ -189,18 +200,18 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'shop':{
-      const price=balance.boosterCostSeeds[g.offer],show=g.ads.canReward(g.offer)
+      const price=balance.boosterCostSparks[g.offer],show=g.ads.canReward(g.offer)
       const p=panel(boost(g.offer),show?344:286)
       p.text(tr('В запасе ','You have ')+coinText,111,17,teal)
-      p.button('buy',tr('Купить за ','Buy for ')+price+' '+tr(price<5?'семени':'семян','seeds'),173,s.seeds>=price?'green':'muted')
+      p.button('buy',tr('Купить за ','Buy for ')+priceLabel(price),173,s.sparks>=price?'green':'muted')
       p.button('close',back,231,'blue')
       if(show)p.button('refill',adLabel+'  ·  '+boost(g.offer)+' +1',289,adTone)
       p.end();break
     }
     case 'daily':{
       const p=panel(daily,330)
-      flower(c,0,124,31,'#8E44D0',6)
-      p.seeds(balance.dailySeeds,183)
+      moonMedal(c,0,116,.73,t)
+      p.sparks(balance.dailySparks,183)
       p.button('challenge',!dailyOpen?tr('Откроется на уровне ','Unlock at level ')+balance.dailyUnlockLevel:canDaily(s)?tr('Сыграть','Play'):tr('Новое зелье завтра','New brew tomorrow'),226,canDaily(s)?'green':'muted')
       p.button('close',back,282,'paper')
       p.end();break
@@ -213,9 +224,9 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
         const reward=meta.streakRewards[i],y=139+i*39
         if(i===day)rect(c,-138,y-18,276,37,14,'#fbd474')
         p.text(tr('День ','Day ')+(i+1),y,16,dark,100,700,-88)
-        const item=(reward.seeds?'+'+reward.seeds+'  ':'')+(reward.booster?boost(reward.booster):'')
+        const item=(reward.sparks?'+'+reward.sparks+'  ':'')+(reward.booster?boost(reward.booster):'')
         p.text(item,y,16,teal,147,800,55)
-        if(reward.seeds)seed(c,125,y,.74)
+        if(reward.sparks)spark(c,125,y,.74)
       }
       p.button('close',ok,418);p.end();break
     }
@@ -223,7 +234,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       const chest=g.reward.chest!,bonus=!g.chestBonus&&g.ads.canReward('chest',g.adKey)
       const p=panel(tr('Сундук открыт!','Chest unlocked!'),bonus?371:313)
       treasure(c,0,127)
-      p.seeds(chest.seeds,190)
+      p.sparks(chest.sparks,190)
       p.text(boost(chest.booster)+'  +'+(g.chestBonus?2:1),225,17,teal)
       p.button('close',ok,269,plainTone)
       if(bonus)p.button('bonus',adLabel+'  ·  '+boost(chest.booster)+' +1',326,adTone)
@@ -235,8 +246,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.text((g.letter+1)+' / '+s.letters.length,100,15,teal)
       p.paragraph(tr(l.textRu,l.textEn),191,16,264)
       p.right()
-      leaf(c,0,276,-1.27,24,'#498454','#a9c267');leaf(c,0,276,1.26,24,'#498454','#a9c267')
-      flower(c,0,273,14,'#d76e67')
+      moonMedal(c,0,273,.42,t)
       if(s.letters.length>1){p.button('page',tr('Другое','Next letter'),331,'gold',73,134);p.button('close',back,331,'green',-73,134)}
       else p.button('close',back,331)
       p.end();break
@@ -252,13 +262,48 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
     case 'store':{
       const p=panel(tr('Витрина · Демо','Store · Demo'),335)
       p.text(tr('Без реальных платежей','No real payments'),104,16,teal)
-      p.button('kit',tr('Набор садовника','Gardener’s kit'),164,g.kitClaimed?'muted':'gold')
+      p.button('kit',tr('Набор астронома','Astronomer’s kit'),164,g.kitClaimed?'muted':'gold')
       p.button('noAds',tr('Без рекламы','Remove breaks'),222,g.adsOff?'muted':'blue')
       p.button('close',back,280);p.end();break
     }
   }
   if(t<g.toastUntil){
-    rect(c,w/2-151,h-106,302,40,20,'#132d37fa','#eac46f',1.5)
-    label(c,g.toast,w/2,h-86,15,'#fff4dc',283)
+    const rail=h<520&&w>=480
+    const field=g.screen==='play'&&!g.guideMove
+    const area=field?layout(w,h,g.board.length,g.colors.length).guideBottom:0
+    const cy=field?((h<590?59:74)+area)/2:h-115
+    const cx=w/2-(rail&&field?32:0)
+    const tw=Math.min(396,w-(rail?104:16))
+    rect(c,cx-tw/2,cy-18,tw,36,18,'#211944','#fbce75',1.5)
+    label(c,g.toast,cx,cy,16,'#fff4dc',tw-16,700)
   }
+}
+
+function lock(c:Ctx,x:number,y:number){
+  c.save();c.translate(x,y)
+  path(c,'M-6 -1V-6A6 6 0 0 1 6 -6V-1',null,'#594866',3)
+  rect(c,-10,-3,20,15,4,vertical(c,-3,14,'#776484','#403457'),'#402f47',1)
+  oval(c,0,3,2.5,2.5,'#fff4ce')
+  rect(c,-1,4,2,4,1,'#fff4ce')
+  c.restore()
+}
+
+function moonMedal(c:Ctx,x:number,y:number,s:number,t:number){
+  c.save();c.translate(x,y);c.scale(s,s)
+  glow(c,0,0,69,'#fcc865af')
+  for(let i=0;i<10;i++){
+    const a=i*tau/10+t*.00017
+    star(c,Math.cos(a)*76,Math.sin(a)*49,5+Math.sin(t/210+i)*2,'#c17c2c')
+  }
+  const rim=vertical(c,-49,98,'#ffea9b','#ffaa42','#9f562a','#ffd567')
+  oval(c,0,2,50,49,rim,'#67422b',2)
+  oval(c,0,0,45,45,vertical(c,-45,90,'#1b1649','#4e429c','#8d69de'),'#ffe99c',2)
+  oval(c,0,0,40,40,null,'#f8d9858a',1)
+  glow(c,0,0,38,'#fff09654')
+  path(c,'M-4 -29 A30 30 0 1 0 29 8 A26 26 0 0 1 -4 -29Z',
+    vertical(c,-29,59,'#fffadf','#ffe478','#f3982a'),'#fff8bf',1.6)
+  path(c,'M-21 -14 Q-29 -3 -23 9',null,'#ffffe0',3)
+  spark(c,12,-11,1.05+.09*Math.sin(t/290))
+  star(c,26,-2,3,'#fffce1');star(c,-27,17,4,'white')
+  c.restore()
 }

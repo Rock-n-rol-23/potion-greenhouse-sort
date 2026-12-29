@@ -29,6 +29,23 @@ jobs:
         with:
           name: screenshots-${{ matrix.width }}
           path: artifacts/screens
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run matrix
+        env:
+          REVIEW_IMAGES: ${{ contains(github.event.head_commit.message, '[screens]') }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: Lunovar-matrix
+          path: artifacts/matrix
+          if-no-files-found: error
   media:
     runs-on: ubuntu-latest
     timeout-minutes: 20
@@ -99,7 +116,7 @@ jobs:
         with:
           path: dist
   deploy:
-    needs: [build, browser, portals]
+    needs: [build, browser, portals, matrix]
     if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feature/greenhouse-mvp' && contains(github.event.head_commit.message, '[preview]'))
     concurrency:
       group: pages

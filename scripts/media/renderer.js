@@ -1,12 +1,12 @@
 // This entry is built in memory on the release runner, never in dist.
 import { Game, levels } from '../../src/app'
 import { winCampaign } from '../../src/core/economy'
-import { grow } from '../../src/core/meta'
+import { lightStar } from '../../src/core/meta'
 import { newSave } from '../../src/core/save'
 import { solve } from '../../src/core/solver'
 import { Local } from '../../src/platform/local'
 import { board } from '../../src/view/board-view'
-import { scenery } from '../../src/view/greenhouse-view'
+import { scenery } from '../../src/view/night-sky'
 import { cover } from './cover'
 
 let clock = 0
@@ -48,13 +48,13 @@ export function recording({ width, height, lang, fps, sceneFrames }) {
     const save = newSave(lang)
     for (const previous of levels.slice(0, id - 1)) {
       winCampaign(save, previous, false)
-      grow(save)
+      lightStar(save)
     }
     game = new Game(new Local(), save, true)
     moves = solve(game.board)
     if (game.screen !== 'play' || !moves || moves.length < 6) throw Error('Invalid media sequence at level ' + id)
 
-    // Play up to the last few moves so flowers and the win are visible.
+    // Play up to the last few moves so stars and the win are visible.
     const skip = id === shots.at(-1) ? moves.length - (width === height ? 2 : 5) : 0
     for (const { from, to } of moves.splice(0, skip)) {
       game.tapFlask(from)

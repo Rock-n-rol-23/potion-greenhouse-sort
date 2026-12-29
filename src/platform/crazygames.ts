@@ -1,7 +1,7 @@
 import { adResult, attempt, hostAudio, language, loadScript, notify } from './adapter'
 import { Local } from './local'
 import { balance } from '../core/economy'
-import { chooseSave, SAVE_KEY, type SaveData } from '../core/save'
+import { chooseSave, SAVE_KEY, PREVIOUS_KEY, type SaveData } from '../core/save'
 
 interface Settings { muteAudio?: boolean }
 interface CrazySDK {
@@ -83,7 +83,7 @@ export class CrazyGames extends Local {
     if (this.loaded) notify(() => this.sdk?.game.gameplayStop())
   }
 
-  getLang() { return language(this.sdk?.user?.systemInfo?.locale || 'en') }
+  getLang() { return language(this.sdk?.user?.systemInfo?.locale) }
 
   // The Data module owns both guest and account saves. Never merge them with
   // a separate browser save from another player on the same device.
@@ -94,7 +94,7 @@ export class CrazyGames extends Local {
     if (!data) return null
     this.canWrite = false
     try {
-      const raw = data.getItem(SAVE_KEY)
+      const raw = data.getItem(SAVE_KEY) ?? data.getItem(PREVIOUS_KEY)
       const save = raw === null ? null : chooseSave(null, JSON.parse(raw))
       this.canWrite = raw === null || !!save
       if (save) this.progress(save.level)
