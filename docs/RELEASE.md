@@ -1,8 +1,8 @@
-# Луновар 1.1 · Площадки и комплект для публикации
+# Луновар 1.2 · Площадки и комплект для публикации
 
-Проверено 29 декабря 2026 года для браузерной игры. [Открыть Луновар](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/) · [Отчёт по 54 требованиям](../QA.md) · [Сборки и медиаматериалы](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52565642038)
+Сборка для согласования от 29 декабря 2026 года. Публичная ссылка ведёт на ранее опубликованную версию до обновления Pages. [Открыть Луновар](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/) · [Отчёт по 54 требованиям](../QA.md) · [Сборки и медиаматериалы](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888)
 
-[Скачать шесть сборок](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52565642038/artifacts/18164325228) · [Скачать 26 медиаматериалов](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52565642038/artifacts/18162628700)
+[Скачать шесть сборок](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888/artifacts/18165389896) · [Скачать 26 медиаматериалов](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888/artifacts/18166866102)
 
 Артефакты хранятся на GitHub до 29 марта 2027 года. После этого комплекты можно собрать повторно из исходников по инструкции ниже.
 
@@ -25,7 +25,7 @@
 
 ## Как использовать комплект
 
-1. В [GitHub Actions](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52565642038) скачать **Lunovar-kits**. Для доступа к артефактам нужен вход в GitHub. Распаковать внешний архив один раз. Внутри шесть ZIP, совместно загружать их на одну площадку нельзя. В каждом в корне лежит `index.html`.
+1. В [GitHub Actions](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888) скачать **Lunovar-kits**. Для доступа к артефактам нужен вход в GitHub. Распаковать внешний архив один раз. Внутри шесть ZIP, совместно загружать их на одну площадку нельзя. В каждом в корне лежит `index.html`.
 2. Из **Lunovar-media** выбрать нужную папку. Для Яндекса есть общая иконка 512×512, обложки 800×470, снимки и ролики в обеих ориентациях на русском и английском. Для CrazyGames есть три английские обложки и два ролика 16:9 и 2:3. Для Poki есть квадратная миниатюра без текста и ролик 1080×1080 при 60 кадрах/с. Это 26 файлов, созданных из кода игры. Видео без звуковой дорожки. Проверка размеров и длительности автоматическая. Визуальное одобрение даёт площадка.
 3. Работать в черновике. Сверить тексты ниже, возраст, разрешения, наличие рекламы и права на материалы. У игры нет собственного сервера, запросов личных данных, регистрации и реальных покупок. Данные сторонних SDK и условия их использования зависят от настроек площадки.
 4. Проверить старт на чистом профиле, первые три урока, повторное нажатие на подсказку, возвращение из практики, смену языка, возврат на следующий день, прогресс после перезапуска, беззвучный режим, уход в фон, отказ от рекламы и просмотр до конца. На Яндексе проверить выбор более свежего прогресса при равном числе уровней. На CrazyGames проверить переход от гостевой игры к аккаунту через Data Module. Обязательно провести проверку на телефонах с Android и iOS.
@@ -43,19 +43,19 @@
 
 **Короткое описание**
 
-Сортируй зелья по цветам и верни звезду в лунный сад.
+Сортируй зелья и зажигай звёзды над лунной бухтой.
 
 **Об игре**
 
-На скале над бухтой горит свет в башне алхимика. Из сада пропала звезда, а к пруду ведут следы с золотой пыльцой. Собирай по четыре слоя одного цвета и наблюдай, как над полкой распускаются цветы. За семена можно вырастить папоротник, зажечь фонарь и обустроить лунный сад. В 72 головоломках встретятся скрытые слои, шторы, лёд и цветные печати. После финала можно продолжить игру. Таймера нет.
+Однажды ночью астроном заметил, что в небе погасла звезда. Через мгновение в дверь обсерватории постучали. Узнай, кто пришёл к нему с пустой колбой! Собирай по четыре слоя одного цвета, получай искры и зажигай звёзды в двух созвездиях. В 72 головоломках тебя ждут скрытые слои, шторы, лёд и цветные печати. Играй без таймера и возвращайся за новым зельем дня.
 
 **Как играть**
 
-Нажми на колбу с зельем, затем на пустую колбу или на ту, где верхний цвет совпадает. Перельётся столько слоёв одного цвета, сколько поместится. Повторное нажатие снимает выбор. Заполни каждую непустую колбу одним цветом. Чтобы открыть сад, нажми на счётчик семян.
+Нажми на колбу с зельем, затем на пустую колбу или на ту, где верхний цвет совпадает. Перельётся столько слоёв одного цвета, сколько поместится. Повторное нажатие снимает выбор. Заполни каждую непустую колбу одним цветом. Чтобы открыть обсерваторию, нажми на счётчик искр.
 
 **Описание для поиска**
 
-Логические загадки с цветными зельями, ежедневное испытание и четыре волшебных спутника. Пройди путь от Солнечного мыса до Лунного сада.
+Логические загадки с цветными зельями, ежедневное испытание и четыре волшебных спутника. Зажги звёзды Лунной короны и Небесного лиса.
 
 ### English
 
@@ -63,16 +63,16 @@
 
 **Short description**
 
-Sort potions by colour and bring a star back to the moon garden.
+Sort potions by colour and light up the stars above a moonlit bay.
 
 **About**
 
-A golden trail of paw prints leads from the alchemist’s tower to a pond. Can you find the missing star? Fill a flask with four layers of one colour to make a flower bloom. Spend seeds to grow ferns, light a lantern and meet four tiny companions. Discover hidden layers, unlock curtains, melt ice and match magical seals across 72 puzzles. Keep playing after the final chapter or come back for the daily brew. There is no timer.
+The astronomer saw a star go out. A moment later, someone knocked on the observatory door. Who brought an empty flask in the middle of the night? Collect four layers of the same colour, earn sparks and light up two constellations. Uncover hidden layers, unlock curtains, melt ice and match magical seals across 72 puzzles. Take your time and come back for the daily brew.
 
 **How to play**
 
-Tap a flask, then choose an empty one or one with the same colour on top. The whole matching group pours if there is room. Tap the source again to cancel. Finish with every non-empty flask full of one colour. Tap the seed counter to visit the garden.
+Tap a flask, then choose an empty one or one with the same colour on top. The whole matching group pours if there is room. Tap the source again to cancel. Finish with every non-empty flask full of one colour. Tap the spark counter to visit the observatory.
 
 **Search description**
 
-A relaxing potion puzzle with blooming flowers, daily challenges and a mystery to solve. Explore a moonlit bay one flask at a time.
+A relaxing potion puzzle with 16 stars to light, daily challenges and a mystery to solve. Explore a moonlit bay one flask at a time.
