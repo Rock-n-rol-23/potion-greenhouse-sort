@@ -8,33 +8,33 @@ import { glowTexture, paint } from './art/paint';
 import type { Rect } from './layout';
 import type { Particles } from './particles';
 
-const VIAL = { w: 28, h: 46 };
+const VIAL = { w: 36, h: 58 };
 
 function vialTexture(color: number, lit: boolean) {
   const potion = POTION[color] ?? '#FFFFFF';
   return paint(`vial:${color}:${lit ? 1 : 0}`, VIAL.w, VIAL.h, (c) => {
     c.beginPath();
-    c.moveTo(8, 10);
-    c.lineTo(8, 28);
-    c.quadraticCurveTo(8, 40, 14, 40);
-    c.quadraticCurveTo(20, 40, 20, 28);
-    c.lineTo(20, 10);
+    c.moveTo(10, 12);
+    c.lineTo(10, 36);
+    c.quadraticCurveTo(10, 52, 18, 52);
+    c.quadraticCurveTo(26, 52, 26, 36);
+    c.lineTo(26, 12);
     c.closePath();
-    c.fillStyle = lit ? 'rgba(221, 243, 255, 0.95)' : 'rgba(180, 200, 214, 0.45)';
+    c.fillStyle = lit ? 'rgba(232, 246, 255, 0.96)' : 'rgba(196, 214, 226, 0.7)';
     c.fill();
     c.strokeStyle = '#1B2430';
-    c.lineWidth = 1.6;
+    c.lineWidth = 1.8;
     c.stroke();
     c.beginPath();
-    c.moveTo(10, lit ? 18 : 30);
-    c.lineTo(10, 30);
-    c.quadraticCurveTo(14, 37, 18, 30);
-    c.lineTo(18, lit ? 18 : 30);
+    c.moveTo(13, lit ? 22 : 38);
+    c.lineTo(13, 38);
+    c.quadraticCurveTo(18, 48, 23, 38);
+    c.lineTo(23, lit ? 22 : 38);
     c.closePath();
-    c.fillStyle = lit ? potion : 'rgba(90, 80, 100, 0.55)';
+    c.fillStyle = lit ? potion : 'rgba(120, 96, 140, 0.7)';
     c.fill();
-    c.fillStyle = lit ? '#E0A15A' : '#6A5A48';
-    c.fillRect(9, 4, 10, 6);
+    c.fillStyle = lit ? '#F0C27A' : '#8A6A48';
+    c.fillRect(12, 4, 12, 8);
   });
 }
 
@@ -84,7 +84,7 @@ export class ShelfView extends Container {
     const n = this.vials.length;
     if (n === 0) return;
     const { area } = this;
-    const scale = Math.min(1.45, (area.w - 16) / (n * (VIAL.w + 10)), (area.h - 16) / VIAL.h);
+    const scale = Math.min(1.7, (area.w - 16) / (n * (VIAL.w + 12)), (area.h - 20) / VIAL.h);
     const step = Math.min(VIAL.w * scale + 8, (area.w - 12) / n);
     const y = area.y + area.h - 12;
     this.vials.forEach((vial, i) => {
