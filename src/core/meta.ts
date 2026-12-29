@@ -1,4 +1,4 @@
-/** Greenhouse progress: steps, familiars, letters. */
+/** Laboratory progress: steps, familiars, letters. Save counts stay the same across the rename. */
 
 import meta from '../config/meta.json';
 import type { SaveData } from './save';

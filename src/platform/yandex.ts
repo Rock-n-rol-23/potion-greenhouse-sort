@@ -9,6 +9,7 @@ interface YandexPlayer {
 interface YandexSdk {
   environment?: { i18n?: { lang?: string } };
   features?: { LoadingAPI?: { ready(): void }; GameplayAPI?: { start(): void; stop(): void } };
+  on?(event: 'game_api_pause' | 'game_api_resume', handler: () => void): void;
   adv: {
     showFullscreenAdv(opts: { callbacks: { onClose(shown: boolean): void; onError(): void } }): void;
     showRewardedVideo(opts: {
@@ -29,11 +30,20 @@ export class YandexAdapter implements PlatformAdapter {
   readonly purchasesEnabled = true;
   private sdk: YandexSdk | null = null;
   private player: YandexPlayer | null = null;
+  sdkLang: string | null = null;
+  private pauseHandler: ((paused: boolean) => void) | null = null;
 
   async init(): Promise<void> {
     if (!window.YaGames) await loadScript('/sdk.js').catch(() => undefined);
     this.sdk = (await window.YaGames?.init().catch(() => null)) ?? null;
     this.player = (await this.sdk?.getPlayer().catch(() => null)) ?? null;
+    this.sdkLang = this.sdk?.environment?.i18n?.lang ?? null;
+    this.sdk?.on?.('game_api_pause', () => this.pauseHandler?.(true));
+    this.sdk?.on?.('game_api_resume', () => this.pauseHandler?.(false));
+  }
+
+  onPlatformPause(handler: (paused: boolean) => void): void {
+    this.pauseHandler = handler;
   }
 
   loadingFinished(): void {
@@ -89,7 +99,7 @@ export class YandexAdapter implements PlatformAdapter {
   }
 
   getLang(): Lang {
-    const lang = this.sdk?.environment?.i18n?.lang?.toLowerCase() ?? '';
+    const lang = this.sdkLang?.toLowerCase() ?? '';
     if (lang.startsWith('ru')) return 'ru';
     if (lang) return 'en';
     return browserLang();

@@ -121,7 +121,18 @@ async function runViewport(name, viewport) {
 }
 
 await runViewport('m', { width: 375, height: 667 });
+await runViewport('p', { width: 390, height: 844 });
 await runViewport('d', { width: 1440, height: 900 });
+
+{
+  const { page, errors } = await open({ width: 844, height: 390 });
+  await page.screenshot({ path: `${OUT}/land-level.png` });
+  await noScroll(page, 'landscape');
+  const state = await page.evaluate(() => window.__pgs.getState());
+  check(state.screen === 'level' && state.lang === 'ru', 'landscape opens level 1 in Russian');
+  check(errors.length === 0, `landscape: no console errors ${errors.join(' | ')}`);
+  await page.close();
+}
 
 // Mechanic screens and the greenhouse, phone size.
 {

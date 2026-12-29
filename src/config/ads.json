@@ -3,7 +3,7 @@
   "interstitialMinSessionSec": 180,
   "interstitialCooldownSec": 120,
   "interstitialAfterRewardedSec": 60,
-  "platformDecidesCooldown": ["poki"],
+  "platformDecidesCooldown": ["poki", "gamedistribution", "crazygames"],
   "rewardedLimits": { "extraFlaskPerLevel": 2, "boosterPerSessionPerType": 3 },
   "demoAdSeconds": 3
 }

@@ -19,6 +19,7 @@ declare global {
 export class PokiAdapter implements PlatformAdapter {
   readonly id = 'poki' as const;
   readonly purchasesEnabled = false;
+  readonly gameplayStartsOnInput = true;
   private playing = false;
 
   async init(): Promise<void> {

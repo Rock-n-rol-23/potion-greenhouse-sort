@@ -1,279 +1,279 @@
-/** Full-window greenhouse backdrop and the meta scene of the two zones. */
+/** Night laboratory backdrop and the two rooms of the alchemist's tower. */
 
 import type { Texture } from 'pixi.js';
-import { alpha, darken, lighten, UI } from './colors';
-import { circle, fill, leafPath, paint, radial, shape, stroke, vertical, type Ctx } from './paint';
+import { alpha } from './colors';
+import { circle, fill, paint, radial, shape, stroke, vertical, type Ctx } from './paint';
 
-function glassPane(c: Ctx, x: number, y: number, w: number, h: number): void {
-  c.fillStyle = alpha('#DDF3FF', 0.07);
-  c.fillRect(x, y, w, h);
-  c.strokeStyle = alpha('#F0B27A', 0.35);
-  c.lineWidth = 2;
-  c.strokeRect(x, y, w, h);
+function star(c: Ctx, x: number, y: number, r: number, a: number): void {
+  circle(c, x, y, r);
+  fill(c, `rgba(255, 244, 214, ${a})`);
 }
 
 /** Painted once per size. The caller scales the sprite to the window. */
 export function backdropTexture(w: number, h: number): Texture {
   const W = Math.max(2, Math.round(w));
   const H = Math.max(2, Math.round(h));
-  return paint(`backdrop:${W}x${H}`, W, H, (c) => {
-    c.fillStyle = vertical(c, 0, H, '#173044', UI.skyTop, '#245844', UI.green);
+  return paint(`lab:${W}x${H}`, W, H, (c) => {
+    c.fillStyle = vertical(c, 0, H, '#12081F', '#24124A', '#3A1A4E', '#1A1028');
     c.fillRect(0, 0, W, H);
 
-    // Distant glass roof.
-    c.fillStyle = alpha('#9FD4C4', 0.08);
+    // Moon and its halo.
+    const mx = W * 0.78;
+    const my = H * 0.12;
+    const halo = c.createRadialGradient(mx, my, 8, mx, my, Math.min(W, H) * 0.28);
+    halo.addColorStop(0, 'rgba(255, 226, 160, 0.45)');
+    halo.addColorStop(1, 'rgba(255, 226, 160, 0)');
+    c.fillStyle = halo;
+    c.fillRect(0, 0, W, H * 0.45);
+    circle(c, mx, my, Math.min(W, H) * 0.055);
+    fill(c, '#FFE7B0');
+    circle(c, mx - 8, my - 4, Math.min(W, H) * 0.012);
+    fill(c, 'rgba(210, 170, 110, 0.45)');
+
+    // Stars, stable for a given size.
+    for (let i = 0; i < 48; i++) {
+      const x = ((i * 97) % 1000) / 1000 * W;
+      const y = ((i * 53) % 420) / 1000 * H;
+      star(c, x, y, i % 7 === 0 ? 1.6 : 0.8, 0.35 + (i % 5) * 0.1);
+    }
+
+    // Distant tower silhouette.
+    c.fillStyle = '#1A0E2C';
     c.beginPath();
-    c.moveTo(0, H * 0.18);
-    c.lineTo(W * 0.5, H * 0.02);
-    c.lineTo(W, H * 0.18);
+    c.moveTo(W * 0.08, H * 0.42);
+    c.lineTo(W * 0.08, H * 0.22);
+    c.lineTo(W * 0.16, H * 0.16);
+    c.lineTo(W * 0.24, H * 0.22);
+    c.lineTo(W * 0.24, H * 0.42);
     c.closePath();
     c.fill();
+    c.fillStyle = '#2A1840';
+    c.fillRect(W * 0.13, H * 0.26, W * 0.05, H * 0.06);
 
-    const cols = Math.max(3, Math.round(W / 140));
-    const rows = Math.max(3, Math.round(H / 160));
-    for (let r = 0; r < rows; r++) {
-      for (let col = 0; col < cols; col++) {
-        glassPane(c, (col * W) / cols, (r * H) / rows, W / cols, H / rows);
-      }
+    // Arched window frame, kept dark so flasks stay readable.
+    c.strokeStyle = alpha('#E0A15A', 0.55);
+    c.lineWidth = Math.max(6, W * 0.012);
+    c.beginPath();
+    c.moveTo(W * 0.06, H);
+    c.lineTo(W * 0.06, H * 0.34);
+    c.quadraticCurveTo(W * 0.5, H * 0.08, W * 0.94, H * 0.34);
+    c.lineTo(W * 0.94, H);
+    c.stroke();
+
+    // Light shaft from the moon, soft and off to the side of the board.
+    c.save();
+    c.globalAlpha = 0.07;
+    c.fillStyle = '#FFE2A0';
+    c.beginPath();
+    c.moveTo(mx - 6, my);
+    c.lineTo(W * 0.7, H);
+    c.lineTo(W * 0.92, H);
+    c.closePath();
+    c.fill();
+    c.restore();
+
+    // Stone floor.
+    c.fillStyle = vertical(c, H * 0.78, H, 'rgba(28, 16, 36, 0)', '#2A1830', '#160E1C');
+    c.fillRect(0, H * 0.78, W, H * 0.22);
+    c.strokeStyle = alpha('#C9844A', 0.25);
+    c.lineWidth = 2;
+    for (let i = 1; i < 5; i++) {
+      c.beginPath();
+      c.moveTo(0, H * 0.82 + i * 8);
+      c.lineTo(W, H * 0.82 + i * 8);
+      c.stroke();
     }
 
-    // Floor.
-    c.fillStyle = vertical(c, H * 0.72, H, alpha('#1C3A2C', 0), '#1A3328', '#14281F');
-    c.fillRect(0, H * 0.72, W, H * 0.28);
-
-    // Side foliage.
-    for (const side of [0, 1]) {
-      const x = side === 0 ? 0 : W;
-      const dir = side === 0 ? 1 : -1;
-      for (let i = 0; i < 7; i++) {
-        const y = H * 0.28 + i * (H * 0.08);
-        leafPath(c, x, y, 46 + (i % 3) * 10, 22, dir * (0.9 + (i % 2) * 0.3));
-        fill(c, i % 2 === 0 ? '#1E5A3C' : '#276B48');
-      }
+    // Copper pipes along the sides.
+    for (const x of [W * 0.04, W * 0.96]) {
+      c.strokeStyle = '#C9844A';
+      c.lineWidth = 5;
+      c.beginPath();
+      c.moveTo(x, H * 0.4);
+      c.lineTo(x, H * 0.86);
+      c.stroke();
+      circle(c, x, H * 0.52, 7);
+      shape(c, '#E0A15A', 1.5);
     }
 
-    // Warm light from above.
-    const g = c.createRadialGradient(W * 0.5, H * 0.08, 10, W * 0.5, H * 0.2, W * 0.55);
-    g.addColorStop(0, 'rgba(255, 214, 140, 0.22)');
-    g.addColorStop(1, 'rgba(255, 214, 140, 0)');
-    c.fillStyle = g;
-    c.fillRect(0, 0, W, H * 0.6);
+    // Warm hearth glow at the bottom, away from the flasks.
+    const hearth = c.createRadialGradient(W * 0.5, H * 0.98, 10, W * 0.5, H * 0.9, W * 0.4);
+    hearth.addColorStop(0, 'rgba(255, 140, 60, 0.28)');
+    hearth.addColorStop(1, 'rgba(255, 140, 60, 0)');
+    c.fillStyle = hearth;
+    c.fillRect(0, H * 0.7, W, H * 0.3);
   });
 }
 
-function bush(c: Ctx, x: number, y: number, s: number, color: string): void {
-  for (const [dx, dy, r] of [
-    [0, 0, 16],
-    [-12, 4, 12],
-    [12, 3, 13],
-    [0, -10, 12],
-  ] as const) {
-    circle(c, x + dx * s, y + dy * s, r * s);
-    fill(c, color);
-  }
+function vial(c: Ctx, x: number, y: number, color: string): void {
+  c.beginPath();
+  c.moveTo(x - 6, y - 16);
+  c.lineTo(x - 6, y - 4);
+  c.quadraticCurveTo(x - 6, y + 6, x, y + 6);
+  c.quadraticCurveTo(x + 6, y + 6, x + 6, y - 4);
+  c.lineTo(x + 6, y - 16);
+  c.closePath();
+  shape(c, alpha('#DDF3FF', 0.85), 1.4);
+  c.beginPath();
+  c.moveTo(x - 4, y - 2);
+  c.lineTo(x - 4, y + 2);
+  c.quadraticCurveTo(x, y + 5, x + 4, y + 2);
+  c.lineTo(x + 4, y - 2);
+  c.closePath();
+  fill(c, color);
+  c.fillStyle = '#C9844A';
+  c.fillRect(x - 4, y - 20, 8, 4);
 }
 
-/** Meta greenhouse picture for one zone. `steps` is how many steps are already built. */
+/** Meta room picture. `steps` is how many steps of this room are already restored. */
 export function zoneTexture(zone: number, steps: number, w: number, h: number): Texture {
   const W = Math.round(w);
   const H = Math.round(h);
-  return paint(`zone:${zone}:${steps}:${W}x${H}`, W, H, (c) => {
-    const pond = zone === 1;
-    c.fillStyle = vertical(c, 0, H, pond ? '#1A3348' : '#21485A', pond ? '#1E4A3A' : '#2A5A40');
+  return paint(`room:${zone}:${steps}:${W}x${H}`, W, H, (c) => {
+    const vault = zone === 1;
+    c.fillStyle = vertical(c, 0, H, vault ? '#1A1030' : '#2A1840', vault ? '#241838' : '#3A2248');
     c.fillRect(0, 0, W, H);
-    // Glass wall.
-    c.strokeStyle = alpha('#F0B27A', 0.45);
+    c.strokeStyle = alpha('#E0A15A', 0.5);
     c.lineWidth = 3;
     c.strokeRect(8, 8, W - 16, H - 16);
-    c.beginPath();
-    c.moveTo(W / 2, 8);
-    c.lineTo(W / 2, H - 8);
-    c.moveTo(8, H * 0.42);
-    c.lineTo(W - 8, H * 0.42);
-    stroke(c, 2, alpha('#F0B27A', 0.28));
-
-    c.fillStyle = pond ? '#1A3E48' : '#234833';
-    c.fillRect(10, H * 0.62, W - 20, H * 0.34);
-
-    if (pond) {
-      ellipsePond(c, W * 0.5, H * 0.72, W * 0.34, H * 0.12);
-    }
+    c.fillStyle = vault ? '#1C1228' : '#2A1A30';
+    c.fillRect(10, H * 0.68, W - 20, H * 0.28);
 
     const built = (n: number): boolean => steps >= n;
-    // Each step adds one object. Positions are stable so the scene grows in place.
-    if (built(1)) arch(c, W * 0.18, H * 0.62);
-    if (built(2)) lanterns(c, W, H * 0.22);
-    if (built(3)) flowerBed(c, W * 0.32, H * 0.7, ['#E53935', '#F6C51A', '#F06292']);
-    if (built(4)) fountain(c, W * 0.5, H * 0.66);
-    if (built(5)) mushrooms(c, W * 0.72, H * 0.74);
-    if (built(6)) baskets(c, W * 0.82, H * 0.34);
-    if (built(7)) tree(c, W * 0.16, H * 0.6, '#E07A20');
-    if (built(8)) roseWindow(c, W * 0.5, H * 0.28);
-    if (pond) {
-      if (built(1)) lilies(c, W * 0.5, H * 0.72);
-      if (built(2)) bridge(c, W * 0.5, H * 0.66);
-      if (built(3)) tree(c, W * 0.82, H * 0.58, '#3E8A4A');
-      if (built(4)) ferns(c, W * 0.22, H * 0.7);
-      if (built(5)) telescope(c, W * 0.7, H * 0.62);
-      if (built(6)) den(c, W * 0.78, H * 0.74);
-      if (built(7)) cauldron(c, W * 0.34, H * 0.7);
-      if (built(8)) moonflower(c, W * 0.5, H * 0.58);
+    if (!vault) {
+      if (built(1)) hearth(c, W * 0.22, H * 0.72);
+      if (built(2)) lanterns(c, W, H * 0.2);
+      if (built(3)) shelf(c, W * 0.62, H * 0.42);
+      if (built(4)) alembic(c, W * 0.38, H * 0.66);
+      if (built(5)) mortar(c, W * 0.74, H * 0.7);
+      if (built(6)) book(c, W * 0.18, H * 0.58);
+      if (built(7)) crystals(c, W * 0.5, H * 0.72);
+      if (built(8)) moonWindow(c, W * 0.5, H * 0.28);
+    } else {
+      if (built(1)) orbs(c, W * 0.28, H * 0.5);
+      if (built(2)) stair(c, W * 0.78, H * 0.62);
+      if (built(3)) telescope(c, W * 0.62, H * 0.64);
+      if (built(4)) runes(c, W * 0.5, H * 0.78);
+      if (built(5)) cabinet(c, W * 0.22, H * 0.58);
+      if (built(6)) nest(c, W * 0.84, H * 0.74);
+      if (built(7)) cauldron(c, W * 0.42, H * 0.7);
+      if (built(8)) moonstone(c, W * 0.5, H * 0.4);
     }
     if (steps === 0) {
-      bush(c, W * 0.3, H * 0.68, 0.8, '#2A4A38');
-      bush(c, W * 0.7, H * 0.7, 0.7, '#243E32');
+      c.fillStyle = alpha('#8A6A48', 0.35);
+      c.fillRect(W * 0.3, H * 0.7, W * 0.4, 8);
     }
   });
 }
 
-function ellipsePond(c: Ctx, x: number, y: number, rx: number, ry: number): void {
+function hearth(c: Ctx, x: number, y: number): void {
+  c.fillStyle = '#3A2A28';
+  c.fillRect(x - 18, y - 16, 36, 20);
   c.beginPath();
-  c.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
-  shape(c, radial(c, x, y - ry * 0.3, rx, '#7ED0E0', '#2A7A98', '#1A4A68'), 2);
-}
-
-function arch(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.moveTo(x - 22, y);
-  c.lineTo(x - 22, y - 36);
-  c.quadraticCurveTo(x, y - 62, x + 22, y - 36);
-  c.lineTo(x + 22, y);
-  stroke(c, 5, '#3E8A4A');
-  for (let i = 0; i < 5; i++) {
-    leafPath(c, x - 16 + i * 8, y - 28 - (i % 2) * 8, 14, 8, -0.6 + i * 0.3);
-    fill(c, '#4E9A52');
-  }
+  c.moveTo(x - 8, y);
+  c.quadraticCurveTo(x, y - 22, x + 8, y);
+  fill(c, '#FF8A3A');
+  circle(c, x, y - 8, 10);
+  fill(c, 'rgba(255, 180, 80, 0.25)');
 }
 
 function lanterns(c: Ctx, w: number, y: number): void {
   c.beginPath();
   c.moveTo(24, y);
-  c.quadraticCurveTo(w / 2, y + 16, w - 24, y);
-  stroke(c, 1.6, '#E0A02E');
-  for (let i = 0; i < 6; i++) {
-    const x = 40 + ((w - 80) * i) / 5;
-    const ly = y + Math.sin((i / 5) * Math.PI) * 12;
+  c.quadraticCurveTo(w / 2, y + 14, w - 24, y);
+  stroke(c, 1.6, '#E0A15A');
+  for (let i = 0; i < 5; i++) {
+    const x = 40 + ((w - 80) * i) / 4;
+    const ly = y + Math.sin((i / 4) * Math.PI) * 10;
     c.fillStyle = '#FFD45A';
     c.beginPath();
     c.roundRect(x - 5, ly, 10, 12, 3);
     c.fill();
-    circle(c, x, ly + 6, 10);
-    fill(c, 'rgba(255, 212, 90, 0.18)');
+    circle(c, x, ly + 6, 9);
+    fill(c, 'rgba(255, 212, 90, 0.2)');
   }
 }
 
-function flowerBed(c: Ctx, x: number, y: number, colors: string[]): void {
-  c.fillStyle = '#5A3A28';
+function shelf(c: Ctx, x: number, y: number): void {
+  c.fillStyle = '#8A5A32';
+  c.fillRect(x - 36, y, 72, 6);
+  vial(c, x - 18, y, '#E53935');
+  vial(c, x, y, '#1E88E5');
+  vial(c, x + 18, y, '#8E44D0');
+}
+
+function alembic(c: Ctx, x: number, y: number): void {
   c.beginPath();
-  c.ellipse(x, y, 36, 10, 0, 0, Math.PI * 2);
+  c.ellipse(x, y - 8, 16, 12, 0, 0, Math.PI * 2);
+  shape(c, '#C9844A', 1.8);
+  c.beginPath();
+  c.moveTo(x + 10, y - 16);
+  c.quadraticCurveTo(x + 28, y - 28, x + 22, y - 8);
+  stroke(c, 3, '#E0A15A');
+  circle(c, x - 4, y - 10, 4);
+  fill(c, '#8E44D0');
+}
+
+function mortar(c: Ctx, x: number, y: number): void {
+  c.beginPath();
+  c.ellipse(x, y, 14, 8, 0, 0, Math.PI);
+  shape(c, '#8A93A0', 1.6);
+  c.beginPath();
+  c.moveTo(x + 6, y - 16);
+  c.lineTo(x + 12, y - 2);
+  stroke(c, 3, '#C9B48A');
+}
+
+function book(c: Ctx, x: number, y: number): void {
+  c.fillStyle = '#6B2E4A';
+  c.beginPath();
+  c.roundRect(x - 14, y - 10, 28, 18, 2);
   c.fill();
-  colors.forEach((color, i) => {
-    const fx = x - 18 + i * 18;
-    c.beginPath();
-    c.moveTo(fx, y);
-    c.lineTo(fx, y - 16);
-    stroke(c, 2, '#2F6B3C');
-    circle(c, fx, y - 20, 6);
-    shape(c, color, 1.4);
-  });
+  c.fillStyle = '#F3E2C4';
+  c.fillRect(x - 10, y - 6, 20, 10);
 }
 
-function fountain(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.ellipse(x, y, 28, 10, 0, 0, Math.PI * 2);
-  shape(c, '#8EB6C8', 2);
-  c.fillStyle = '#DDF3FF';
-  c.fillRect(x - 3, y - 28, 6, 28);
-  circle(c, x, y - 30, 5);
-  fill(c, '#DDF3FF');
-}
-
-function mushrooms(c: Ctx, x: number, y: number): void {
-  for (const [dx, s, cap] of [
-    [-12, 1, '#E53935'],
-    [4, 0.75, '#F2B544'],
-    [16, 0.9, '#E53935'],
+function crystals(c: Ctx, x: number, y: number): void {
+  for (const [dx, h, color] of [
+    [-10, 16, '#7ED0E0'],
+    [2, 22, '#C9A0FF'],
+    [12, 14, '#F6C51A'],
   ] as const) {
-    c.fillStyle = '#F3E2C4';
-    c.fillRect(x + dx - 2 * s, y - 12 * s, 4 * s, 12 * s);
     c.beginPath();
-    c.ellipse(x + dx, y - 12 * s, 9 * s, 6 * s, 0, Math.PI, 0);
-    shape(c, cap, 1.4);
+    c.moveTo(x + dx, y - h);
+    c.lineTo(x + dx + 6, y);
+    c.lineTo(x + dx - 6, y);
+    c.closePath();
+    shape(c, color, 1.3);
   }
 }
 
-function baskets(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.moveTo(x, y - 16);
-  c.lineTo(x, y);
-  stroke(c, 1.5, '#C77B45');
-  c.beginPath();
-  c.moveTo(x - 12, y);
-  c.lineTo(x + 12, y);
-  c.lineTo(x + 8, y + 14);
-  c.lineTo(x - 8, y + 14);
-  c.closePath();
-  shape(c, '#C77B45', 1.6);
-  bush(c, x, y + 2, 0.45, '#3E8A4A');
-}
-
-function tree(c: Ctx, x: number, y: number, fruit: string): void {
-  c.fillStyle = '#6E4629';
-  c.fillRect(x - 4, y - 36, 8, 36);
-  bush(c, x, y - 48, 1.15, '#2F6B3C');
-  for (const [dx, dy] of [
-    [-8, -50],
-    [10, -44],
-    [0, -58],
-  ] as const) {
-    circle(c, x + dx, y + dy, 3.2);
-    fill(c, fruit);
-  }
-}
-
-function roseWindow(c: Ctx, x: number, y: number): void {
+function moonWindow(c: Ctx, x: number, y: number): void {
   circle(c, x, y, 22);
-  shape(c, '#F06292', 2);
-  circle(c, x, y, 10);
-  shape(c, '#F6C51A', 1.6);
-  for (let i = 0; i < 6; i++) {
-    const a = (Math.PI * i) / 3;
-    c.beginPath();
-    c.moveTo(x, y);
-    c.lineTo(x + Math.cos(a) * 22, y + Math.sin(a) * 22);
-    stroke(c, 1.4, '#FFF4DC');
-  }
+  shape(c, '#2A1848', 2);
+  circle(c, x + 4, y - 2, 10);
+  fill(c, '#FFE7B0');
 }
 
-function lilies(c: Ctx, x: number, y: number): void {
-  for (const [dx, dy] of [
-    [-16, 0],
-    [10, 4],
-    [0, -4],
+function orbs(c: Ctx, x: number, y: number): void {
+  for (const [dx, color] of [
+    [-16, '#1E88E5'],
+    [0, '#8E44D0'],
+    [16, '#F06292'],
   ] as const) {
-    c.beginPath();
-    c.ellipse(x + dx, y + dy, 10, 5, 0.2, 0, Math.PI * 2);
-    shape(c, '#3E8A4A', 1.3);
-    circle(c, x + dx, y + dy - 2, 3);
-    fill(c, '#F06292');
+    circle(c, x + dx, y, 9);
+    shape(c, radial(c, x + dx - 2, y - 2, 9, '#FFFFFF', color, color), 1.4);
   }
 }
 
-function bridge(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.moveTo(x - 40, y);
-  c.quadraticCurveTo(x, y - 22, x + 40, y);
-  stroke(c, 5, '#C77B45');
-  c.beginPath();
-  c.moveTo(x - 40, y - 8);
-  c.quadraticCurveTo(x, y - 28, x + 40, y - 8);
-  stroke(c, 2, '#F0B27A');
-}
-
-function ferns(c: Ctx, x: number, y: number): void {
-  for (let i = 0; i < 4; i++) {
-    leafPath(c, x, y, 28, 10, -0.8 + i * 0.45);
-    shape(c, i % 2 ? '#4E9A52' : '#3E8A4A', 1.4);
+function stair(c: Ctx, x: number, y: number): void {
+  c.strokeStyle = '#C9844A';
+  c.lineWidth = 3;
+  for (let i = 0; i < 5; i++) {
+    c.beginPath();
+    c.moveTo(x - 16, y - i * 8);
+    c.lineTo(x + 16, y - i * 8 - 4);
+    c.stroke();
   }
 }
 
@@ -281,11 +281,8 @@ function telescope(c: Ctx, x: number, y: number): void {
   c.save();
   c.translate(x, y);
   c.rotate(-0.6);
-  c.fillStyle = '#C77B45';
+  c.fillStyle = '#C9844A';
   c.fillRect(-4, -28, 8, 28);
-  c.strokeStyle = UI_OUTLINE;
-  c.lineWidth = 1.6;
-  c.strokeRect(-4, -28, 8, 28);
   c.restore();
   c.beginPath();
   c.moveTo(x - 8, y);
@@ -294,14 +291,30 @@ function telescope(c: Ctx, x: number, y: number): void {
   stroke(c, 2, '#8A4B2A');
 }
 
-const UI_OUTLINE = '#1B2430';
+function runes(c: Ctx, x: number, y: number): void {
+  for (let i = 0; i < 5; i++) {
+    const a = (Math.PI * 2 * i) / 5;
+    circle(c, x + Math.cos(a) * 22, y + Math.sin(a) * 8, 3);
+    fill(c, '#7ED0E0');
+  }
+}
 
-function den(c: Ctx, x: number, y: number): void {
+function cabinet(c: Ctx, x: number, y: number): void {
+  c.fillStyle = '#6E4629';
+  c.fillRect(x - 16, y - 28, 32, 36);
+  c.strokeStyle = '#E0A15A';
+  c.lineWidth = 1.5;
+  c.strokeRect(x - 16, y - 28, 32, 36);
+  vial(c, x - 6, y - 8, '#43A047');
+  vial(c, x + 6, y - 8, '#F6C51A');
+}
+
+function nest(c: Ctx, x: number, y: number): void {
   c.beginPath();
-  c.ellipse(x, y, 16, 12, 0, Math.PI, 0);
-  shape(c, '#3A2A22', 1.6);
-  circle(c, x, y - 2, 4);
-  fill(c, '#1B2430');
+  c.ellipse(x, y, 16, 8, 0, 0, Math.PI * 2);
+  shape(c, '#8A5A32', 1.5);
+  circle(c, x, y - 6, 5);
+  fill(c, '#F3E2C4');
 }
 
 function cauldron(c: Ctx, x: number, y: number): void {
@@ -315,47 +328,33 @@ function cauldron(c: Ctx, x: number, y: number): void {
   fill(c, 'rgba(180,140,255,0.7)');
 }
 
-function moonflower(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.moveTo(x, y);
-  c.lineTo(x, y - 22);
-  stroke(c, 2.4, '#2F6B3C');
-  circle(c, x, y - 28, 10);
-  shape(c, '#DDF3FF', 1.6);
-  circle(c, x, y - 28, 4);
-  fill(c, '#8EB6FF');
+function moonstone(c: Ctx, x: number, y: number): void {
+  circle(c, x, y, 14);
+  shape(c, radial(c, x - 3, y - 3, 14, '#FFFFFF', '#C9D6FF', '#8EB6FF'), 1.6);
+  circle(c, x, y, 22);
+  fill(c, 'rgba(180, 200, 255, 0.12)');
 }
 
 export function logoMark(size: number): Texture {
   return paint(`logo:${size}`, size, size, (c) => {
-    c.translate(size / 2, size * 0.62);
+    c.translate(size / 2, size * 0.58);
     const s = size / 96;
     c.scale(s, s);
+    circle(c, 0, -28, 22);
+    fill(c, 'rgba(255, 226, 160, 0.25)');
+    circle(c, 4, -32, 12);
+    fill(c, '#FFE7B0');
     c.beginPath();
-    c.moveTo(-16, -8);
-    c.lineTo(-16, 10);
-    c.arc(0, 10, 16, Math.PI, 0, true);
-    c.lineTo(16, -8);
-    c.closePath();
-    shape(c, '#DDF3FF', 2.4);
+    c.ellipse(0, 8, 18, 14, 0, 0, Math.PI * 2);
+    shape(c, '#C9844A', 2.2);
     c.beginPath();
-    c.moveTo(-13, 2);
-    c.lineTo(-13, 10);
-    c.arc(0, 10, 13, Math.PI, 0, true);
-    c.lineTo(13, 2);
-    c.closePath();
-    fill(c, '#5CCB5F');
+    c.moveTo(12, -2);
+    c.quadraticCurveTo(28, -16, 22, 4);
+    stroke(c, 3.2, '#E0A15A');
     c.beginPath();
-    c.moveTo(0, -6);
-    c.quadraticCurveTo(2, -22, 0, -34);
-    stroke(c, 3, '#2F6B3C');
-    leafPath(c, 0, -28, 16, 9, -0.8);
-    shape(c, '#43A047', 1.5);
-    leafPath(c, 0, -30, 14, 8, 0.7);
-    shape(c, '#A4D65E', 1.5);
-    circle(c, 0, -40, 7);
-    shape(c, '#F06292', 1.5);
+    c.ellipse(0, 4, 12, 6, 0, 0, Math.PI * 2);
+    fill(c, '#8E44D0');
+    circle(c, -4, -6, 2.2);
+    fill(c, 'rgba(220, 190, 255, 0.9)');
   });
 }
-
-export { darken, lighten };

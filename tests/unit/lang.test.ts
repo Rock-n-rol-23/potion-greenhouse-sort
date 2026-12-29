@@ -13,8 +13,9 @@ describe('browser language', () => {
     expect(langFromLocales(['de-DE'])).toBe('en');
   });
 
-  it('falls back to Russian when the browser reports no locale', () => {
-    expect(langFromLocales([])).toBe('ru');
-    expect(langFromLocales([undefined, null])).toBe('ru');
+  it('falls back to Russian only on a Russian site when the browser reports no locale', () => {
+    expect(langFromLocales([], true)).toBe('ru');
+    expect(langFromLocales([undefined, null], true)).toBe('ru');
+    expect(langFromLocales([], false)).toBe('en');
   });
 });
