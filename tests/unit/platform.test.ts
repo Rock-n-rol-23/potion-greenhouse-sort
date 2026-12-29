@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { newSave, SAVE_KEY } from '../../src/core/save'
+import { newSave, SAVE_KEY, PREVIOUS_KEY } from '../../src/core/save'
 import { adResult, hostAudio, language, launchLanguage } from '../../src/platform/adapter'
 import { detect } from '../../src/platform/detect'
 import { Ads } from '../../src/services/ads'
@@ -64,6 +64,48 @@ describe('Language precedence', () => {
 })
 
 describe('Platform adapters', () => {
+  it.each(['yandex', 'crazygames'])('resolves damaged and concurrent checkpoints within %s only', async id => {
+    const v1 = { ...newSave('ru'), level: 26, sparks: 17, meta: 6, updatedAt: 300 }
+    const { sparks, ...rest } = v1
+    const previous = { ...rest, version: 1, seeds: sparks }
+    let current = { ...newSave('en'), level: -1, sparks: 12, updatedAt: 300 }
+    const local = vi.fn(() => JSON.stringify({ ...newSave('en'), level: 70 }))
+    vi.stubGlobal('localStorage', { getItem: local })
+    if (id === 'yandex') {
+      window.YaGames = { init: async () => ({
+        getPlayer: async () => ({
+          getData: async keys => {
+            expect(keys).toEqual([SAVE_KEY, PREVIOUS_KEY])
+            return { [SAVE_KEY]: current, [PREVIOUS_KEY]: previous }
+          },
+          setData: vi.fn()
+        }),
+        adv: { showFullscreenAdv: vi.fn(), showRewardedVideo: vi.fn() }
+      }) }
+    } else {
+      window.CrazyGames = { SDK: {
+        init: async () => {},
+        data: {
+          getItem: key => key === PREVIOUS_KEY ? JSON.stringify(previous)
+            : current.level < 0 ? '{bad' : JSON.stringify(current),
+          setItem: vi.fn()
+        },
+        game: { loadingStart: vi.fn(), loadingStop: vi.fn(), gameplayStart: vi.fn(), gameplayStop: vi.fn() },
+        ad: { requestAd: vi.fn() }
+      } }
+    }
+    const sdk = detect()
+    await sdk.init()
+    expect(await sdk.loadData()).toEqual(v1)
+    current = { ...current, level: 25, updatedAt: 350 }
+    expect(await sdk.loadData()).toEqual(v1)
+    current = { ...current, level: 26, updatedAt: 299 }
+    expect(await sdk.loadData()).toEqual(v1)
+    current = { ...current, updatedAt: 300 }
+    expect(await sdk.loadData()).toEqual(current)
+    expect(local).not.toHaveBeenCalled()
+  })
+
   it('selects a platform without contacting a network on Pages', async () => {
     for (const id of ['local', 'poki', 'crazygames', 'yandex']) {
       vi.stubEnv('VITE_PLATFORM', id)

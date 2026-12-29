@@ -2,7 +2,7 @@ import {Application} from 'pixi.js'
 import {Game,levels} from './app'
 import {detect} from './platform/detect'
 import {launchLanguage} from './platform/adapter'
-import {chooseSave,newSave,loadLocal,SAVE_KEY} from './core/save'
+import {newSave,loadLocal,SAVE_KEY} from './core/save'
 import {Scene} from './view/scene'
 
 const params=new URLSearchParams(import.meta.env.VITE_PLATFORM?'':location.search)
@@ -20,7 +20,8 @@ await Promise.all([
 progress.value=80
 const selected=Number(params.get('level'))
 const preview=Number.isInteger(selected)&&selected>0&&selected<=levels.length
-const saved=preview?null:chooseSave(platform.managesSaves?null:loadLocal(),await platform.loadData())
+const cloud=preview?null:await platform.loadData()
+const saved=preview||platform.managesSaves?cloud:loadLocal(cloud)
 const debug=params.get('debug')==='1'
 const lang=launchLanguage(platform,saved?.settings,preview||debug?params.get('lang'):null)
 const save=saved??newSave(lang)

@@ -94,8 +94,10 @@ export class Yandex extends Local {
       return { player, data: await player.getData([key,PREVIOUS_KEY]) }
     }, null)
     // Never replace cloud progress with a fresh local game after a failed read.
-    this.player = loaded?.player
-    return chooseSave(null, loaded?.data?.[key] ?? loaded?.data?.[PREVIOUS_KEY])
+    const current = loaded?.data?.[key], previous = loaded?.data?.[PREVIOUS_KEY]
+    const save = chooseSave(current, previous)
+    this.player = save || (current == null && previous == null) ? loaded?.player : undefined
+    return save
   }
 
   async saveData(data: SaveData) {

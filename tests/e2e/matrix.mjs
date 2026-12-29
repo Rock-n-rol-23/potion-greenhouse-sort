@@ -20,7 +20,7 @@ try {
       const id = width + 'x' + height + '/' + lang
       try {
         await run(base, id, { width, height }, lang)
-        console.log('PASS', id, '8 PNG · lesson 3 → win → level 4 → invalid tap → home → first star')
+        console.log('PASS', id, '14 PNG · lessons → victory → level 4 → error → first star → migrated profile')
       } catch (error) {
         console.error('FAIL', id, error)
         failures.push(id)
@@ -29,7 +29,7 @@ try {
   }
   assert.deepEqual(failures, [], 'Failed scenarios: ' + failures.join(', '))
   if (process.env.REVIEW_IMAGES === 'true') await reviewImages(browser)
-  console.log('Matrix complete:', sizes.map(s => s.join('x')).join(', '), '× RU/EN · 64 native PNG · 0 errors')
+  console.log('Matrix complete:', sizes.map(s => s.join('x')).join(', '), '× RU/EN · 112 native PNG · 0 errors')
 } finally {
   await browser?.close()
   await server?.close()
@@ -123,9 +123,19 @@ async function run(base, id, viewport, lang) {
 
   try {
     const url = new URL(base)
-    url.search = '?level=3&debug=1&lang=' + lang
-    await page.goto(url.href)
     const ru = lang === 'ru'
+    // Rely on the browser locale. Don't force language with a query parameter.
+    for (const level of [1, 2]) {
+      url.search = '?level=' + level + '&debug=1'
+      await page.goto(url.href)
+      await until('play', { level })
+      const title = await shot('00-lesson-' + level)
+      assert.ok(title.includes((ru ? 'Урок ' : 'Lesson ') + level + '/3'))
+      assert.match(title, ru ? /Нажми на колбу 1/ : /Tap flask 1/)
+      assert.match(title, level === 1 ? (ru ? /4 слоя/ : /4 layers/) : (ru ? /верхние цвета/ : /top colours/))
+    }
+    url.search = '?level=3&debug=1'
+    await page.goto(url.href)
     const lesson = ru ? /Урок 3\s*\/\s*3.*В пустую колбу/i : /Lesson 3\s*\/\s*3.*empty flask/i
     for (let moves = 0; moves < 4; moves++) {
       const { guideMove } = await until('play', { level: 3, moves, selected: -1 })
@@ -176,6 +186,35 @@ async function run(base, id, viewport, lang) {
     const { save } = await state()
     assert.equal(save.meta, 1)
     assert.equal(save.sparks, 0)
+
+    // Resume an actual v1 profile in this isolated browser, outside preview mode.
+    const { sparks, ...baseSave } = save
+    const old = JSON.stringify({ ...baseSave, version: 1, level: 10, seeds: 7, meta: 9,
+      seen: ['hidden'], letters: [8], familiars: ['firefly', 'hedgehog'] })
+    await page.evaluate(raw => localStorage.setItem('lunovar_save_v1', raw), old)
+    url.search = '?debug=1'
+    await page.goto(url.href)
+    const resumed = await until('home', { level: 10 })
+    assert.equal(resumed.save.sparks, 7)
+    assert.equal(resumed.save.meta, 9)
+    assert.deepEqual(resumed.save.letters, [8])
+    assert.equal(await page.evaluate(() => localStorage.getItem('lunovar_save_v1')), old)
+    assert.ok(resumed.buttons.letter && resumed.buttons.daily)
+    const unlocked = await shot('09-unlocked')
+    assert.match(unlocked, ru ? /Зелье дня.*Письма/ : /Daily brew.*Letters/)
+    await tap('letter')
+    await until('letter')
+    assert.match(await shot('10-letter'), ru ? /Письмо астронома/ : /Astronomer/)
+    await tap('close')
+    await until('home')
+    await tap('daily')
+    assert.ok((await until('daily')).buttons.challenge)
+    await shot('11-daily')
+    await tap('close')
+    await until('home')
+    await tap('observatory')
+    await until('observatory')
+    assert.match(await shot('12-fox'), ru ? /Небесный лис/ : /Sky Fox/)
     assert.deepEqual(errors, [])
   } catch (e) {
     await page.screenshot({ path: dir + '/failure.png' }).catch(() => {})
@@ -194,7 +233,8 @@ async function reviewImages(browser) {
     '390x844/ru/06-home', '390x844/ru/03-win', '390x844/ru/08-star',
     '375x667/ru/05-feedback', '375x667/en/04-level', '390x844/en/07-observatory',
     '844x390/ru/02-target', '844x390/en/01-source',
-    '1440x900/ru/01-source', '1440x900/en/02-target'
+    '1440x900/ru/01-source', '1440x900/en/02-target',
+    '375x667/ru/12-fox', '375x667/en/09-unlocked'
   ]
   console.log('::group::Review thumbnails (WebP)')
   for (const path of proofs) {

@@ -6,7 +6,7 @@ import {observatory} from '../view/observatory'
 import {familiar} from '../view/familiars'
 import {flask} from '../view/flask-view'
 import {type Ctx,clamp,glow,label,oval,path,rect,spark,star,tau,vertical} from '../view/paint'
-import {layout,type Buttons} from '../view/layout'
+import type {Buttons} from '../view/layout'
 import motion from '../config/motion.json'
 import ads from '../config/ads.json'
 import {drawPractice} from './practice'
@@ -267,13 +267,8 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.button('close',back,280);p.end();break
     }
   }
-  if(t<g.toastUntil){
-    const rail=h<520&&w>=480
-    const field=g.screen==='play'&&!g.guideMove
-    const area=field?layout(w,h,g.board.length,g.colors.length).guideBottom:0
-    const cy=field?((h<590?59:74)+area)/2:h-115
-    const cx=w/2-(rail&&field?32:0)
-    const tw=Math.min(396,w-(rail?104:16))
+  if(g.screen!=='play'&&t<g.toastUntil){
+    const cx=w/2,cy=h-115,tw=Math.min(396,w-16)
     rect(c,cx-tw/2,cy-18,tw,36,18,'#211944','#fbce75',1.5)
     label(c,g.toast,cx,cy,16,'#fff4dc',tw-16,700)
   }

@@ -1,7 +1,62 @@
 import {afterEach,expect,it,vi} from 'vitest'
 import {newSave,loadLocal,saveLocal,chooseSave,SAVE_KEY,PREVIOUS_KEY} from '../../src/core/save'
+import {visit,winDaily} from '../../src/core/daily'
 
 afterEach(()=>vi.unstubAllGlobals())
+
+function profileStorage() {
+  const date='2026-12-29'
+  const v1={...newSave('ru'),level:26,meta:6,sparks:17,updatedAt:300,streak:4,
+    lastVisitDate:date,dailyDoneDate:date,familiars:['firefly'],letters:[8,16,24]}
+  const {sparks,...rest}=v1
+  const previous={...rest,version:1,seeds:sparks}
+  const store=new Map([[PREVIOUS_KEY,JSON.stringify(previous)],
+    ['pgs_save_v1',JSON.stringify({...previous,level:63,seeds:999})]])
+  vi.stubGlobal('localStorage',{
+    getItem:(key:string)=>store.get(key)??null,
+    setItem:(key:string,value:string)=>store.set(key,value)
+  })
+  return {store,v1,date}
+}
+
+it.each(['{broken','{"version":2}'])('backs up a damaged v2 and recovers the whole v1 checkpoint (%s)',raw=>{
+  const {store,v1,date}=profileStorage()
+  store.set(SAVE_KEY,raw)
+  const save=loadLocal()!
+  expect(store.get(SAVE_KEY+'_corrupt')).toBe(raw)
+  expect(save).toEqual(v1)
+  expect(visit(save,date)).toBeNull()
+  expect(winDaily(save,date)).toBe(0)
+  expect(save).toEqual(v1)
+  saveLocal(save)
+  expect(loadLocal()).toEqual(save)
+})
+
+it('keeps the furthest save, breaks ties by time and prefers v2 at an exact tie',()=>{
+  const {store,v1}=profileStorage()
+  const v2={...newSave('en'),level:25,updatedAt:400,sparks:11,meta:5}
+  store.set(SAVE_KEY,JSON.stringify(v2))
+  expect(loadLocal()).toEqual(v1)
+  const tied={...v2,level:v1.level,updatedAt:v1.updatedAt}
+  store.set(SAVE_KEY,JSON.stringify({...tied,updatedAt:299}))
+  expect(loadLocal()).toEqual(v1)
+  store.set(SAVE_KEY,JSON.stringify(tied))
+  expect(loadLocal()).toEqual(tied)
+  store.set(PREVIOUS_KEY,'{')
+  expect(loadLocal()).toEqual(tied)
+})
+
+it('only imports the other public game if neither local nor cloud Lunovar data is valid',()=>{
+  const {store}=profileStorage()
+  const cloud={...newSave('en'),level:28,sparks:12}
+  expect(loadLocal(cloud)).toEqual(cloud)
+  store.set(PREVIOUS_KEY,'{}')
+  store.set(SAVE_KEY,'{')
+  expect(loadLocal(cloud)).toEqual(cloud)
+  expect(loadLocal()).toMatchObject({level:63,sparks:999})
+  vi.stubGlobal('localStorage',{getItem(){throw new Error('blocked')}})
+  expect(loadLocal(cloud)).toEqual(cloud)
+})
 
 it.each([false,true])('imports a v1 checkpoint from the other public URL exactly once (zone array %s)',zones=>{
   const {sparks,...s}=newSave('en')

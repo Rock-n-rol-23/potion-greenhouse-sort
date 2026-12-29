@@ -38,6 +38,7 @@ export class Scene{
   private dirty=true
   private paintUntil=0
   private overlayUntil=0
+  private showingNotice=false
   private lastScreen=''
   private lastBoard:Game['board']=[]
   private lastUI=0
@@ -95,7 +96,8 @@ export class Scene{
     const {g,width:w,h}=this,t=performance.now()
     g.tick(t)
     const modal=g.screen!=='play'
-    const changed=this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
+    const notice=!modal&&t<g.toastUntil
+    const changed=notice!==this.showingNotice||this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
     if(changed||this.dirty){this.paintUntil=t+motion.ignite+60;this.overlayUntil=t+motion.fly+80}
     this.lights.tick(t,this.w,h)
     if(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.guideMove))){
@@ -104,7 +106,8 @@ export class Scene{
       this.view={};board(c,g,w,h,t,this.view);this.field.refresh()
     }
     this.shadow.visible=modal
-    this.ui.visible=modal||t<g.toastUntil
+    this.showingNotice=notice
+    this.ui.visible=modal
     const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.litUntil||
       (this.ui.visible&&t-this.lastUI>33)
     if(this.ui.visible&&redrawUI){

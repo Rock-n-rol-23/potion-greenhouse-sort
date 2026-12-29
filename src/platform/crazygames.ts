@@ -1,7 +1,7 @@
 import { adResult, attempt, hostAudio, language, loadScript, notify } from './adapter'
 import { Local } from './local'
 import { balance } from '../core/economy'
-import { chooseSave, SAVE_KEY, PREVIOUS_KEY, type SaveData } from '../core/save'
+import { readCheckpoints, SAVE_KEY, type SaveData } from '../core/save'
 
 interface Settings { muteAudio?: boolean }
 interface CrazySDK {
@@ -94,9 +94,8 @@ export class CrazyGames extends Local {
     if (!data) return null
     this.canWrite = false
     try {
-      const raw = data.getItem(SAVE_KEY) ?? data.getItem(PREVIOUS_KEY)
-      const save = raw === null ? null : chooseSave(null, JSON.parse(raw))
-      this.canWrite = raw === null || !!save
+      const { save, empty } = readCheckpoints(data)
+      this.canWrite = empty || !!save
       if (save) this.progress(save.level)
       return save
     } catch {

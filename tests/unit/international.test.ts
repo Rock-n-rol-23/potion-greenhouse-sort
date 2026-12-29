@@ -139,7 +139,8 @@ describe('CrazyGames release', () => {
   it('never replaces unreadable progress with a fresh game', async () => {
     const { portal, data } = await crazySDK()
     data.getItem.mockImplementationOnce(() => { throw new Error('unavailable') })
-      .mockReturnValueOnce('{').mockReturnValueOnce('{"level":99}')
+      .mockReturnValueOnce('{').mockReturnValueOnce(null)
+      .mockReturnValueOnce('{"level":99}').mockReturnValueOnce(null)
     for (let i = 0; i < 3; i++) {
       expect(await portal.loadData()).toBeNull()
       await portal.saveData(newSave('en'))

@@ -194,7 +194,7 @@ export class Game {
         else if(target.curtain)this.say('Сначала открой штору','Open the curtain first')
         else if(target.layers.length===target.capacity)this.say('Колба заполнена','This flask is full')
         else if(from<0&&!target.layers.length)this.say('Колба пустая — выбери колбу с зельем','Empty flask — choose one with potion')
-        else if(target.fixedColor)this.say('Нужен цвет печати','Match the seal colour')
+        else if(target.fixedColor&&target.fixedColor!==this.board[from]?.layers.at(-1))this.say('Нужен цвет печати','Match the seal colour')
         else this.say('Сверху другой цвет','Different colour on top')
       }
     }
@@ -364,7 +364,7 @@ export class Game {
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
       case 'lang':case 'symbols':case 'sound':case 'music':{
         const s=this.save.settings
-        if(id==='lang'){s.lang=s.lang==='ru'?'en':'ru';s.languageChosen=true}
+        if(id==='lang'){this.toastUntil=0;s.lang=s.lang==='ru'?'en':'ru';s.languageChosen=true}
         else s[id]=!s[id]
         this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
       }

@@ -89,18 +89,32 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   const rise=motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3)
   const plan=guide?guidePlan(spots,guide,guideBottom,selected===guide.from?rise:0):undefined
   if(guide&&plan){
-    guideBanner(c,g,w,h,btn,guideBottom)
+    guideBanner(c,g,w,h,btn,guideBottom,t<g.toastUntil?g.toast:undefined)
     guideHits(btn,hits,guide,plan)
   }else {
-    // Each completed colour lights one point in this level's constellation.
-    const nodes=skyRoute(c,stars,guideBottom,h,starScale)
-    for(let i=0;i<colors.length;i++){
-      const id=colors[i],elapsed=t-(g.litStars.get(id)??-Infinity)
-      const done=fs.some(f=>f.layers[0]===id&&complete(f))
-      const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
-      const {x,y,r}=nodes[i]
-      skyStar(c,x,y,r,palette[id],done,clamp(elapsed/motion.ignite),wave)
-      if(done)sparkles(c,x,y,elapsed/motion.ignite)
+    // Use free space above the flasks. On short boards the message temporarily
+    // replaces the constellation, keeping the necks and the tool rail visible.
+    const top=h<590?59:74
+    const first=spots[0].y-spots[0].h/2-motion.rise
+    const room=first-guideBottom>=62
+    if(t<g.toastUntil){
+      const rail=h<520&&w>=480
+      const cx=w/2-(rail?36:0),tw=Math.min(396,w-(rail?104:16))
+      const cy=room?(guideBottom+first)/2:(top+guideBottom)/2
+      rect(c,cx-tw/2,cy-18,tw,36,18,'#211944','#fbce75',1.5)
+      label(c,g.toast,cx,cy,16,'#fff4dc',tw-16,700)
+    }
+    if(room||t>=g.toastUntil){
+      // Each completed colour lights one point in this level's constellation.
+      const nodes=skyRoute(c,stars,guideBottom,h,starScale)
+      for(let i=0;i<colors.length;i++){
+        const id=colors[i],elapsed=t-(g.litStars.get(id)??-Infinity)
+        const done=fs.some(f=>f.layers[0]===id&&complete(f))
+        const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
+        const {x,y,r}=nodes[i]
+        skyStar(c,x,y,r,palette[id],done,clamp(elapsed/motion.ignite),wave)
+        if(done)sparkles(c,x,y,elapsed/motion.ignite)
+      }
     }
   }
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)

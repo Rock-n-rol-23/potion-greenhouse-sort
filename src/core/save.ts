@@ -83,39 +83,56 @@ function decode(input: unknown): SaveData | null {
 }
 
 export function chooseSave(local: unknown, cloud: unknown): SaveData | null {
-  const a = decode(local)
-  const b = decode(cloud)
+  return prefer(decode(local), decode(cloud))
+}
+
+// Select one complete checkpoint. Never add balances or combine reward flags.
+function prefer(a: SaveData | null, b: SaveData | null): SaveData | null {
   if (!a || !b) return a ?? b
   const x = a.endlessLevel ?? a.level, y = b.endlessLevel ?? b.level
   if (x !== y) return x > y ? a : b
   return a.updatedAt >= b.updatedAt ? a : b
 }
 
-export function loadLocal(): SaveData | null {
-  try {
-    const raw = localStorage.getItem(SAVE_KEY) ?? localStorage.getItem(PREVIOUS_KEY)
-    if (raw === null) {
-      // The original branch used a step count. The other public build stored
-      // a count per area. Import once without ever writing its key.
-      const old = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? 'null')
-      if (old?.version === 1 && Array.isArray(old.meta) && old.meta.length === 2
-          && old.meta.every((n:unknown) => count(n) && n <= 8) && old.settings) {
-        const {lang,music,sound,symbols} = old.settings
-        const beyond=count(old.level) && old.level>balance.campaignLevels
-        return decode({...old, level:beyond?balance.campaignLevels+1:old.level,
-          endlessLevel:beyond?old.level:undefined, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
-          settings:{lang:lang ?? 'en',languageChosen:lang==='ru'||lang==='en',music,sound,symbols}})
-      }
-      return decode(old)
-    }
-    let value: unknown
-    try { value = JSON.parse(raw) } catch { /* back up malformed input too */ }
-    const save = decode(value)
-    if (!save) localStorage.setItem(SAVE_KEY + '_corrupt', raw)
+// Read both versions within ONE storage account. A tab still running v1 can
+// advance after the first import. On an exact tie keep the v2 checkpoint.
+export function readCheckpoints(storage: Pick<Storage, 'getItem'>, onCorrupt?: (key: string, raw: string) => void) {
+  const current = storage.getItem(SAVE_KEY)
+  const previous = storage.getItem(PREVIOUS_KEY)
+  function read(key: string, raw: string | null) {
+    if (raw === null) return null
+    let save: SaveData | null = null
+    try { save = decode(JSON.parse(raw)) } catch { /* malformed JSON */ }
+    if (!save) onCorrupt?.(key, raw)
     return save
+  }
+  return {
+    save: prefer(read(SAVE_KEY, current), read(PREVIOUS_KEY, previous)),
+    empty: current === null && previous === null
+  }
+}
+
+export function loadLocal(cloud: SaveData | null = null): SaveData | null {
+  try {
+    const local = readCheckpoints(localStorage, (key, raw) => {
+      try { localStorage.setItem(key + '_corrupt', raw) } catch { /* quota exhausted */ }
+    })
+    const save = prefer(local.save, cloud)
+    if (save) return save
+    // Only import the separate root game if no Lunovar profile is available.
+    const old = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? 'null')
+    if (old?.version === 1 && Array.isArray(old.meta) && old.meta.length === 2
+        && old.meta.every((n:unknown) => count(n) && n <= 8) && old.settings) {
+      const {lang,music,sound,symbols} = old.settings
+      const beyond=count(old.level) && old.level>balance.campaignLevels
+      return decode({...old, level:beyond?balance.campaignLevels+1:old.level,
+        endlessLevel:beyond?old.level:undefined, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
+        settings:{lang:lang ?? 'en',languageChosen:lang==='ru'||lang==='en',music,sound,symbols}})
+    }
+    return decode(old)
   } catch {
     // Storage can be denied in an iframe or private browsing.
-    return null
+    return cloud
   }
 }
 
