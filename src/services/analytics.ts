@@ -1,10 +1,13 @@
 import type { PlatformId } from '../platform/adapter'
+import type { Language } from '../core/language'
+import { advance, readProfile, summarizeFunnel, type FunnelProfile } from './funnel'
 
 export type EventName =
   | 'session_start' | 'level_start' | 'level_complete' | 'level_fail_deadlock'
   | 'level_restart' | 'booster_use' | 'rewarded_offer' | 'rewarded_complete'
   | 'interstitial_shown' | 'meta_step' | 'familiar_unlock' | 'letter_open'
   | 'daily_complete' | 'streak_claim' | 'ftue_step' | 'settings_change'
+  | 'tutorial_skip' | 'hint_used' | 'invalid_move' | 'language'
 
 interface Context {
   level: number
@@ -12,12 +15,24 @@ interface Context {
   moves: number
   duration_ms: number
   boosters_used: number | string[] | Record<string, number>
+  mode?: 'campaign' | 'daily' | 'endless' | 'preview'
+  language?: Language
 }
 
 export type GameEvent = Context & Record<string, unknown> & {
   event: EventName
   timestamp: number
   platform: PlatformId
+  // Older records in the v1 log don't carry IDs or an explicit mode.
+  player_id?: string
+  session_id?: string
+}
+
+interface Report extends FunnelProfile {
+  version: 1
+  exported_at: number
+  events: GameEvent[]
+  funnel: ReturnType<typeof summarizeFunnel>
 }
 
 export interface AnalyticsSink { send(entry: GameEvent): void }
@@ -25,37 +40,102 @@ export interface AnalyticsSink { send(entry: GameEvent): void }
 declare global {
   interface Window {
     __pgsExportAnalytics: () => GameEvent[]
+    __pgsDownloadAnalytics: () => Report
     ym?: (id: number, method: 'reachGoal', name: string, payload: GameEvent) => void
   }
 }
 
-const key = 'lunovar_events_v1'
+const eventKey = 'lunovar_events_v1'
+const funnelKey = 'lunovar_funnel_v1'
 const capacity = 500
 
+function randomId() {
+  return globalThis.crypto?.randomUUID?.() ?? Date.now().toString(36) + '-' + Math.random().toString(36).slice(2)
+}
+
+function browserStorage(platform: PlatformId) {
+  try {
+    // The CrazyGames Data module must own account storage. Keep diagnostics
+    // for that session in memory rather than syncing a log to its servers.
+    if (platform === 'crazygames' && window.CrazyGames?.SDK?.data) return
+    return globalThis.localStorage
+  } catch { return undefined }
+}
+
+function read(storage: Storage | undefined, key: string): unknown {
+  try { return JSON.parse(storage?.getItem(key) ?? 'null') } catch { return null }
+}
+
+function download(report: Report) {
+  const file = new Blob([JSON.stringify(report, null, 2)], { type: 'application/json' })
+  const link = document.createElement('a')
+  const url = URL.createObjectURL(file)
+  try {
+    link.href = url
+    link.download = 'lunovar-events-' + report.exported_at + '.json'
+    link.click()
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+}
+
 class LocalBuffer implements AnalyticsSink {
+  private readonly storage?: Storage
+  private readonly session = randomId()
+  private readonly profile: FunnelProfile
   private events: GameEvent[] = []
 
-  constructor() {
-    try {
-      const stored = JSON.parse(localStorage.getItem(key) ?? '[]')
-      if (Array.isArray(stored)) {
-        this.events = stored.filter(item => typeof item?.event === 'string').slice(-capacity)
+  constructor(platform: PlatformId) {
+    this.storage = browserStorage(platform)
+    const stored = read(this.storage, eventKey)
+    if (Array.isArray(stored)) {
+      this.events = stored.filter(item => typeof item?.event === 'string'
+        && Number.isSafeInteger(item.timestamp) && item.timestamp >= 0).slice(-capacity)
+    }
+    const saved = readProfile(read(this.storage, funnelKey))
+    // If the checkpoint was damaged, recover only explicitly tagged campaign
+    // events. Older untagged entries remain available for manual inspection.
+    const previous = this.events.at(-1)?.player_id
+    this.profile = saved ?? readProfile({ player_id: previous, milestones: {} })
+      ?? { player_id: randomId(), milestones: {} }
+    if (!saved) {
+      for (const entry of this.events) advance(this.profile, entry)
+      this.write(funnelKey, this.profile)
+    }
+
+    if (!import.meta.env.VITE_PLATFORM) {
+      window.__pgsExportAnalytics = () => structuredClone(this.events)
+      window.__pgsDownloadAnalytics = () => {
+        const report: Report = {
+          version: 1, exported_at: Date.now(), ...structuredClone(this.profile),
+          funnel: summarizeFunnel([this.profile]), events: structuredClone(this.events)
+        }
+        download(report)
+        return report
       }
-    } catch { /* Continue with an in-memory buffer. */ }
-    window.__pgsExportAnalytics = () => structuredClone(this.events)
+    }
   }
 
-  send(entry: GameEvent) {
+  private write(key: string, value: unknown) {
+    try { this.storage?.setItem(key, JSON.stringify(value)) } catch { /* Keep the in-memory copy. */ }
+  }
+
+  send(event: GameEvent) {
+    // These IDs live exclusively in the local journal. An optional host
+    // analytics sink never sees them.
+    const entry = { ...event, player_id: this.profile.player_id, session_id: this.session }
+    if (advance(this.profile, entry)) this.write(funnelKey, this.profile)
     this.events.push(entry)
     if (this.events.length > capacity) this.events.shift()
-    try { localStorage.setItem(key, JSON.stringify(this.events)) } catch { /* private mode */ }
+    this.write(eventKey, this.events)
   }
 }
 
 export class Analytics {
-  private readonly sinks: AnalyticsSink[] = import.meta.env.VITE_PLATFORM ? [] : [new LocalBuffer()]
+  private readonly sinks: AnalyticsSink[]
 
   constructor(private platform: PlatformId, private context: () => Context) {
+    this.sinks = [new LocalBuffer(platform)]
     if (!import.meta.env.VITE_PLATFORM && new URLSearchParams(window.location.search).get('debug') === '1') {
       this.sinks.push({ send: event => console.debug('[pgs]', event) })
     }

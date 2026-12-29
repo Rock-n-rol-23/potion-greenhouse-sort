@@ -22,15 +22,16 @@ try{
         await route.continue()
       })
       await page.addInitScript(name=>{
+        const portuguese=new URLSearchParams(location.search).get('sdkTest')==='pt'
         const log=window.calls=[]
         const record=s=>()=>log.push(s)
         const basic={gameplayStart:record('start'),gameplayStop:record('stop')}
         if(name==='poki') window.PokiSDK={
-          ...basic,init:record('init'),gameLoadingFinished:record('ready'),getLanguage:()=>'en',
+          ...basic,init:record('init'),gameLoadingFinished:record('ready'),getLanguage:()=>portuguese?'pt':'en',
           commercialBreak:async()=>false,rewardedBreak:async()=>false
         }
         if(name==='yandex') window.YaGames={init:async()=>({
-          environment:{i18n:{lang:'ru'}},
+          environment:{i18n:{lang:portuguese?'pt':'ru'}},
           adv:{showRewardedVideo:({callbacks})=>{log.push('unavailable');callbacks.onError()} },
           features:{LoadingAPI:{ready:record('ready')},GameplayAPI:{start:record('start'),stop:record('stop')}},
           getPlayer:async()=>({getData:()=>({}),setData:record('save')})
@@ -38,7 +39,7 @@ try{
         if(name==='vk')window.vkBridge={send:async method=>{log.push(method);return {result:true}},
           subscribe:()=>{},supports:()=>false}
         if(name.startsWith('crazygames'))window.CrazyGames={SDK:{
-          init:record('init'),user:{systemInfo:{locale:'ru-RU'}},
+          init:record('init'),user:{systemInfo:{locale:portuguese?'pt_BR':'ru-RU'}},
           data:{getItem:()=>null,setItem:record('save')},
           game:{...basic,loadingStart:record('load'),loadingStop:record('ready')},
           ad:{requestAd:(type,cb)=>{log.push('unavailable');cb.adError({code:'adsDisabled'})}}
@@ -50,7 +51,7 @@ try{
       await page.locator('#stage canvas').waitFor()
       await page.waitForTimeout(450)
       assert.equal(await page.title(),english?'Lunovar':'Луновар')
-      assert.equal(await page.evaluate(()=>!!(window.__pgs||window.__pgsExportAnalytics)),false)
+      assert.equal(await page.evaluate(()=>!!(window.__pgs||window.__pgsExportAnalytics||window.__pgsDownloadAnalytics)),false)
       const calls=()=>page.evaluate(()=>window.calls)
       if(name!=='itch')assert((await calls()).includes(name==='vk'?'VKWebAppInit':'ready'))
       if(name.startsWith('crazygames')){
@@ -76,8 +77,15 @@ try{
         await page.waitForFunction(()=>window.calls.includes('unavailable'),null,{timeout:4000})
         if(name==='yandex')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v2')).sparks),3)
       }
-      assert.deepEqual(errors,[])
       console.log(name,await calls())
+      if(name!=='itch'){
+        url.search='?vk_language=pt-BR&sdkTest=pt&lang=ru&analytics=1'
+        await page.goto(url.href)
+        await page.locator('#stage canvas').waitFor()
+        assert.equal(await page.evaluate(()=>document.documentElement.lang),'pt-BR')
+        assert.equal(await page.evaluate(()=>!!window.__pgsDownloadAnalytics),false)
+      }
+      assert.deepEqual(errors,[])
     }finally{await page.close();await server.close()}
   }
 }finally{await browser.close()}

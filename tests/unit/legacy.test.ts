@@ -104,3 +104,12 @@ it.each(Array.from({length:17},(_,i)=>i))('keeps the complete v1 profile at step
   expect(loadLocal()).toEqual(migrated)
   expect(JSON.parse(store.get(SAVE_KEY)!)).not.toHaveProperty('seeds')
 })
+
+it.each([SAVE_KEY,PREVIOUS_KEY,'pgs_save_v1'])('normalizes pt in %s without resetting the profile',key=>{
+  const {sparks,...s}=newSave('pt-BR')
+  const raw=JSON.stringify({...s,version:key===SAVE_KEY?2:1,level:28,
+    ...(key===SAVE_KEY?{sparks:17}:{seeds:17}),meta:key==='pgs_save_v1'?[8,1]:9,
+    settings:{...s.settings,lang:'pt',languageChosen:true}})
+  vi.stubGlobal('localStorage',{getItem:(k:string)=>key===k?raw:null})
+  expect(loadLocal()).toMatchObject({level:28,sparks:17,meta:9,settings:{lang:'pt-BR',languageChosen:true}})
+})

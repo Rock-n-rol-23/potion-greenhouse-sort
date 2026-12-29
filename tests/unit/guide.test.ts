@@ -53,7 +53,7 @@ it('reverses the direction of cross-row arrows without changing aisles',()=>{
 
 // Record the text actually painted, including the condensed landscape banner.
 it.each([[375,667],[390,844],[844,390],[1440,900],[480,320],[320,480]])(
-  'paints the full lesson and next tap in both languages at %i×%i', (viewport,h)=>{
+  'paints the full lesson and next tap in all three languages at %i×%i', (viewport,h)=>{
     const w=Math.min(viewport,620)
     const labelRows:{text:string,size:number,y:number}[]=[]
     const noop=()=>{}
@@ -66,11 +66,11 @@ it.each([[375,667],[390,844],[844,390],[1440,900],[480,320],[320,480]])(
         labelRows.push({text,y,size:Number(c.font.match(/(\d+)px/)![1])})
       }
     } as unknown as Ctx
-    for(const ru of [true,false])for(const id of [1,2,3]){
+    for(const lang of ['ru','en','pt-BR'])for(const id of [1,2,3]){
       const {guideBottom,tools}=layout(w,h,id+1,id)
       const move={from:0,to:1}
-      const tr=(r:string,e:string)=>ru?r:e
-      const goals=[tr('4 слоя','4 layers'),tr('верхние цвета','top colours'),tr('любой цвет','any colour')]
+      const tr=(r:string,e:string,p:string)=>lang==='ru'?r:lang==='pt-BR'?p:e
+      const goals=[tr('4 слоя','4 layers','4 camadas'),tr('верхние цвета','top colours','cores do topo'),tr('любой цвет','any colour','qualquer cor')]
       for(const selected of [-1,0])for(const manual of [true,false]){
         const buttons:Buttons={}
         const g={tr,teaching:true,level:{id},selected,board:[{layers:[2]},{layers:id===3?[]:[2]}],
@@ -78,9 +78,9 @@ it.each([[375,667],[390,844],[844,390],[1440,900],[480,320],[320,480]])(
         labelRows.length=0
         guideBanner(c,g,w,h,buttons,guideBottom)
         const output=labelRows.map(l=>l.text).join(' ')
-        expect(output).toContain(tr('Урок ','Lesson ')+id+'/3')
+        expect(output).toContain(tr('Урок ','Lesson ','Lição ')+id+'/3')
         expect(output).toContain(goals[id-1])
-        expect(output).toContain(selected<0?tr('Нажми на колбу 1','Tap flask 1'):tr('Перелей в колбу 2','Pour into flask 2'))
+        expect(output).toContain(selected<0?tr('Нажми на колбу 1','Tap flask 1','Toque no frasco 1'):tr('Перелей в колбу 2','Pour into flask 2','Despeje no frasco 2'))
         const action=labelRows.at(-3)!
         expect(action.size).toBeGreaterThanOrEqual(viewport===1440?24:18)
         expect(labelRows.every(l=>l.y-l.size/2>53 && l.y+l.size/2<guideBottom+5)).toBe(true)

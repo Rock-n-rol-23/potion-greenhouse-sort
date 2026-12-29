@@ -67,8 +67,7 @@ export class Ads {
   // Called exclusively from Continue on a campaign victory.
   async interstitial(level: number) {
     if (!this.available || this.busy) return false
-    // Poki alone decides whether an opportunity is due. Level 3 leads to the menu.
-    if (this.platform.id === 'poki' && !this.demo) return level !== 3 && this.request(false)
+    // Enforce the game limits before offering a break. The SDK may still skip it.
     if (this.platform.id === 'crazygames' && !this.demo &&
       (this.counts.has(scope('deadlock', level)) || this.counts.has(scope('win', level)) ||
        this.counts.has(scope('chest', level)))) return false

@@ -1,3 +1,4 @@
+import { supported } from './core/language'
 import type { PlatformAdapter } from './platform/adapter'
 import { type SaveData, saveLocal } from './core/save'
 import { type Level, type Flask, type Mechanic, type Move } from './core/state'
@@ -18,7 +19,7 @@ import { Practice } from './ui/practice'
 import type { Buttons } from './view/layout'
 
 export const levels = pack.levels as Level[]
-export type Screen = 'play'|'pause'|'home'|'observatory'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
+export type Screen = 'play'|'pause'|'home'|'observatory'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'languages'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
 type Pouring = Move & {start:number, next:Flask[], count:number, sound:boolean}
 type Snapshot = {board:Flask[],moves:number}
 export const boosters:Booster[] = ['undo','hint','extraFlask']
@@ -80,10 +81,13 @@ export class Game {
     this.ads=new Ads(platform, ()=>this.demo())
     this.stats=new Analytics(platform.id,()=>({
       level:this.level.id,difficulty:this.level.difficulty,moves:this.moves,
-      duration_ms:Math.round(now()-this.started),boosters_used:[...this.used]
+      duration_ms:Math.round(now()-this.started),boosters_used:[...this.used],
+      mode:this.preview?'preview':this.daily?'daily':this.inBonus?'endless':'campaign',
+      language:this.save.settings.lang
     }))
     this.level=levels[Math.min(save.level,levels.length)-1]
     this.stats.track('session_start')
+    this.stats.track('language',{source:this.preview?'preview':save.settings.languageChosen?'saved':'auto'})
     const gift=visit(save)
     if(gift){this.stats.track('streak_claim',{day:save.streak,...gift});this.persist()}
     this.applySettings()
@@ -95,7 +99,15 @@ export class Game {
       if(gift)this.open('streak')
     } else this.start(this.level)
   }
-  tr(ru:string,en:string){return this.save.settings.lang==='ru'?ru:en}
+  tr(ru:string,en:string,pt:string){
+    const lang=this.save.settings.lang
+    return lang==='ru'?ru:lang==='pt-BR'?pt:en
+  }
+  get onHome(){return this.screen==='home'||this.stack.includes('home')}
+  get canExportEvents(){
+    return !import.meta.env.VITE_PLATFORM && typeof window.__pgsDownloadAnalytics==='function' &&
+      new URLSearchParams(window.location.search).get('analytics')==='1'
+  }
   get busy(){return !!this.pouring||this.pendingWin||this.busyAd||this.hostPaused}
   get atEnd(){return this.save.level>levels.length}
   get nextBonus(){return this.save.endlessLevel??levels.length+1}
@@ -143,7 +155,7 @@ export class Game {
     const {music,sound,lang}=this.save.settings
     this.audio.settings(music,sound)
     document.documentElement.lang=lang
-    document.title=this.tr('Луновар','Lunovar')
+    document.title=this.tr('Луновар','Lunovar','Lunovar')
     document.querySelector?.('#stage canvas')?.setAttribute('aria-label',document.title)
   }
   private set(screen:Screen){
@@ -154,7 +166,7 @@ export class Game {
   private go(screen:Screen){this.stack=[];this.set(screen)}
   private open(screen:Screen){this.stack.push(this.screen);this.set(screen)}
   private back(){this.set(this.stack.pop()??'play')}
-  private say(ru:string,en:string){this.toast=this.tr(ru,en);this.toastUntil=now()+1800}
+  private say(ru:string,en:string,pt:string){this.toast=this.tr(ru,en,pt);this.toastUntil=now()+1800}
   private start(level:Level,daily=''){
     this.level=level;this.daily=daily;this.board=level.flasks
     this.colors=this.colorList();this.history=[];this.litStars.clear()
@@ -189,14 +201,16 @@ export class Game {
     const target=this.board[i]
     if(!canSelect(target)||from>=0){
       this.shake=i;this.shakenAt=t
-      if(!this.teaching){
-        if(target.frozen)this.say('Сначала растопи лёд','Melt the ice first')
-        else if(target.curtain)this.say('Сначала открой штору','Open the curtain first')
-        else if(target.layers.length===target.capacity)this.say('Колба заполнена','This flask is full')
-        else if(from<0&&!target.layers.length)this.say('Колба пустая — выбери колбу с зельем','Empty flask — choose one with potion')
-        else if(target.fixedColor&&target.fixedColor!==this.board[from]?.layers.at(-1))this.say('Нужен цвет печати','Match the seal colour')
-        else this.say('Сверху другой цвет','Different colour on top')
+      const invalid=(reason:string,ru:string,en:string,pt:string)=>{
+        this.stats.track('invalid_move',{reason})
+        if(!this.teaching)this.say(ru,en,pt)
       }
+      if(target.frozen)invalid('frozen','Сначала растопи лёд','Melt the ice first','Derreta o gelo primeiro')
+      else if(target.curtain)invalid('curtain','Сначала открой штору','Open the curtain first','Abra a cortina primeiro')
+      else if(target.layers.length===target.capacity)invalid('full','Колба заполнена','This flask is full','O frasco está cheio')
+      else if(from<0&&!target.layers.length)invalid('empty','Колба пустая — выбери колбу с зельем','Empty flask — choose one with potion','Frasco vazio. Escolha um com poção')
+      else if(target.fixedColor&&target.fixedColor!==this.board[from]?.layers.at(-1))invalid('seal','Нужен цвет печати','Match the seal colour','Use a cor do selo')
+      else invalid('different_color','Сверху другой цвет','Different colour on top','A cor do topo é diferente')
     }
     // As before, a selectable, incompatible target becomes the new source.
     if(canSelect(target)){
@@ -263,8 +277,8 @@ export class Game {
     this.history=this.history.map(s=>({...s,board:expand(s.board)}))
   }
   private boost(key:Booster,free=false){
-    if(key==='undo'&&!this.canUndo){this.say('Пока нечего отменять','No moves to undo');return}
-    if(key==='extraFlask'&&!this.canExtra){this.say('Лимит колб на этом уровне','Flask limit reached');return}
+    if(key==='undo'&&!this.canUndo){this.say('Пока нечего отменять','No moves to undo','Nada para desfazer');return}
+    if(key==='extraFlask'&&!this.canExtra){this.say('Лимит колб на этом уровне','Flask limit reached','Limite de frascos atingido');return}
     const training=key==='hint'&&this.teaching
     if(key==='hint'&&this.hint){
       if(this.selected!==this.hint.from)this.tapFlask(this.hint.from)
@@ -291,6 +305,7 @@ export class Game {
     if(!training){
       this.used.push(key);this.persist();this.stats.track('booster_use',{booster:key})
     }
+    if(hint)this.stats.track('hint_used',{tutorial:training,from:hint.from,to:hint.to})
     if(this.screen!=='play')this.go('play')
     this.markPlay()
   }
@@ -312,7 +327,7 @@ export class Game {
     if(!this.ads.canReward(place,this.adKey))return
     const ok=await this.ad(()=>this.ads.reward(place,this.adKey))
     if(ok){apply();this.stats.track('rewarded_complete',{placement:place});this.persist()}
-    else this.say('Бонус не получен','No bonus granted')
+    else this.say('Бонус не получен','No bonus granted','Você não recebeu o bônus')
   }
   private async next(){
     if(this.daily||(this.atEnd&&!this.inBonus)){this.go('home');return}
@@ -339,6 +354,7 @@ export class Game {
       case 'skipGuide':
         if(this.screen==='play'&&this.teaching){
           this.save.seen.push('skipGuide');this.persist()
+          this.stats.track('tutorial_skip')
           this.stats.track('ftue_step',{step:'skip'})
         }
         break
@@ -362,10 +378,28 @@ export class Game {
       case 'settings':this.open('settings');break
       case 'endless':if(this.atEnd){this.markPlay();this.start(endlessLevel(levels,this.nextBonus))}break
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
-      case 'lang':case 'symbols':case 'sound':case 'music':{
+      case 'lang':this.open('languages');break
+      case 'lang-ru':case 'lang-en':case 'lang-pt-BR':{
+        if(this.screen!=='languages')return
+        const lang=supported(id.slice(5))!
+        const settings=this.save.settings,previous=settings.lang
+        if(previous!==lang||!settings.languageChosen){
+          settings.lang=lang;settings.languageChosen=true
+          this.applySettings();this.persist()
+          this.stats.track('language',{source:'manual',previous})
+          this.stats.track('settings_change',{setting:'lang',value:lang})
+        }
+        this.back();break
+      }
+      case 'exportEvents':
+        if(!import.meta.env.VITE_PLATFORM&&this.screen==='settings'&&this.canExportEvents){
+          try{window.__pgsDownloadAnalytics()}
+          catch{this.say('Не удалось скачать журнал','Download failed','Falha ao baixar o registro')}
+        }
+        break
+      case 'symbols':case 'sound':case 'music':{
         const s=this.save.settings
-        if(id==='lang'){this.toastUntil=0;s.lang=s.lang==='ru'?'en':'ru';s.languageChosen=true}
-        else s[id]=!s[id]
+        s[id]=!s[id]
         this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
       }
       case 'next':void this.next();break
@@ -407,7 +441,7 @@ export class Game {
         const mixed=shuffle(this.board)
         if(mixed!==this.board){
           this.board=mixed;this.clearSelection();this.go('play')
-        } else this.say('Не удалось перемешать. Попробуй отмену','Could not shuffle. Try Undo')
+        } else this.say('Не удалось перемешать. Попробуй отмену','Could not shuffle. Try Undo','Não deu para misturar. Tente desfazer')
         break
       }
       case 'buy':

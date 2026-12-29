@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { mkdir } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
@@ -202,7 +202,7 @@ async function campaign({ page, first, state, until, click, shot, board }) {
   await page.waitForFunction(() => window.__pgs.getState().board.length === 4)
   assert.equal((await state()).save.boosters.extraFlask, 0)
   const events = await page.evaluate(() => window.__pgsExportAnalytics().map(e => e.event))
-  for (const event of ['session_start', 'level_start', 'level_complete', 'rewarded_complete', 'meta_step', 'booster_use']) {
+  for (const event of ['session_start', 'level_start', 'level_complete', 'rewarded_complete', 'meta_step', 'booster_use', 'language', 'hint_used', 'tutorial_skip', 'invalid_move', 'rewarded_offer']) {
     assert.ok(events.includes(event), 'Missing analytics event: ' + event)
   }
   // This hook bypasses the real pacing clock only in a debug demo.
@@ -253,6 +253,9 @@ async function menus({ first, click, until, shot, page }) {
   const settings = await until('settings')
   await shot('settings')
   await click('lang')
+  await until('languages')
+  await click('lang-pt-BR')
+  await until('settings')
   await page.waitForFunction(lang => window.__pgs.getState().save.settings.lang !== lang,
     settings.save.settings.lang)
   await click('symbols')
@@ -276,6 +279,8 @@ async function menus({ first, click, until, shot, page }) {
 async function language({page,first,click,shot,until}){
   assert.equal(first.save.settings.lang,'ru')
   await click('lang')
+  await until('languages')
+  await click('lang-en')
   await page.waitForFunction(()=>document.documentElement.lang==='en')
   assert.equal(await page.title(),'Lunovar')
   await page.reload()
@@ -284,9 +289,34 @@ async function language({page,first,click,shot,until}){
   await click('pause')
   await until('pause')
   await click('lang')
+  await until('languages')
+  await click('lang-ru')
   await page.waitForFunction(()=>document.documentElement.lang==='ru')
   assert.equal(await page.title(),'Луновар')
   await shot('russian-pause')
+  await click('settings')
+  await until('settings')
+  await click('lang')
+  await until('languages')
+  await click('lang-pt-BR')
+  await until('settings')
+  const url = new URL(page.url())
+  url.searchParams.set('analytics','1')
+  await page.goto(url.href)
+  assert.equal((await until('play')).save.settings.lang,'pt-BR')
+  assert.equal(await page.evaluate(()=>document.documentElement.lang),'pt-BR')
+  await click('pause')
+  await until('pause')
+  await click('settings')
+  await until('settings')
+  const pending = page.waitForEvent('download')
+  await click('exportEvents')
+  const download = await pending
+  const report = JSON.parse(readFileSync(await download.path(), 'utf8'))
+  assert.equal(report.funnel.players.started_1, 1)
+  assert.ok(report.events.some(e=>e.event==='language' && e.language==='pt-BR' && e.source==='manual'))
+  assert.ok(report.events.some(e=>e.event==='language' && e.language==='pt-BR' && e.source==='saved'))
+  await download.delete()
 }
 
 async function hintsAndTraining({ first, click, until, state, shot, page }) {

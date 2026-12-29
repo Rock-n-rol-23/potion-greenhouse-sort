@@ -66,7 +66,7 @@ describe('Practice',()=>{
     expect(p).toEqual(another)
   })
 
-  it('publishes usable, non-overlapping controls on tall and short screens',()=>{
+  it.each(['ru','en','pt-BR'] as const)('publishes usable, non-overlapping controls in %s',lang=>{
     const gradient={addColorStop:()=>{}}
     const c=new Proxy({} as Ctx,{
       get:(_,key)=>key==='measureText'?(s:string)=>({width:s.length*9}):()=>gradient
@@ -75,7 +75,7 @@ describe('Practice',()=>{
     const p=new Practice()
     for(const [w,h] of [[320,568],[375,812],[480,270],[620,320],[620,360],[620,720]]){
       const buttons:Buttons={}
-      drawPractice(c,p,true,w,h,600,600,buttons)
+      drawPractice(c,p,lang,w,h,600,600,buttons)
       const controls=Object.values(buttons)
       expect(Object.keys(buttons)).toEqual(['practice0','practice1','practiceReset','close'])
       for(const [i,b] of controls.entries()){

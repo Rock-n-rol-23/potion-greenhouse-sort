@@ -43,7 +43,8 @@ describe('Language precedence', () => {
   it('prefers a supported SDK language, otherwise uses the browser, then English', () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' })
     expect(language('EN_gb')).toBe('en')
-    expect(language('pt-BR')).toBe('ru')
+    for (const locale of ['pt-BR','pt','PT_br','pt-PT']) expect(language(locale)).toBe('pt-BR')
+    expect(language('it')).toBe('ru')
     expect(language()).toBe('ru')
     expect(launchLanguage({ getLang() { throw new Error('offline') } })).toBe('ru')
     vi.stubGlobal('navigator', { language: 'fr-FR' })
@@ -51,6 +52,16 @@ describe('Language precedence', () => {
     expect(language('fr')).toBe('en')
     vi.stubGlobal('navigator', undefined)
     expect(language()).toBe('en')
+  })
+
+  it('supports pt-BR from the browser, SDK, or a manual choice in order of priority',()=>{
+    vi.stubGlobal('navigator', { language:'pt-BR' })
+    expect(launchLanguage(detect())).toBe('pt-BR')
+    const settings = newSave('pt-BR').settings
+    const sdk = {getLang: () => 'ru' as const}
+    expect(launchLanguage(sdk,settings)).toBe('ru')
+    settings.languageChosen=true
+    expect(launchLanguage(sdk,settings)).toBe('pt-BR')
   })
 
   it.each(['local', 'poki', 'yandex', 'vk', 'crazygames', 'itch'])(

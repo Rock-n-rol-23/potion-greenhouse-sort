@@ -1,5 +1,6 @@
 import { balance } from './economy'
 import { meta } from './meta'
+import { supported, type Language } from './language'
 
 export interface SaveData {
   version: 2
@@ -14,7 +15,7 @@ export interface SaveData {
   lastVisitDate: string
   dailyDoneDate: string
   seen: string[]
-  settings: { lang: 'ru' | 'en', languageChosen?: boolean, music: boolean, sound: boolean, symbols: boolean }
+  settings: { lang: Language, languageChosen?: boolean, music: boolean, sound: boolean, symbols: boolean }
   updatedAt: number
 }
 
@@ -22,7 +23,7 @@ export const SAVE_KEY = 'lunovar_save_v2'
 export const PREVIOUS_KEY = 'lunovar_save_v1'
 const LEGACY_KEY = 'pgs_save_v1'
 
-export function newSave(lang: 'ru' | 'en'): SaveData {
+export function newSave(lang: Language): SaveData {
   return {
     version: 2, level: 1, sparks: balance.startSparks, boosters: { ...balance.startBoosters },
     meta: 0, familiars: [], letters: [], streak: 0, lastVisitDate: '', dailyDoneDate: '',
@@ -56,7 +57,7 @@ function decode(input: unknown): SaveData | null {
 
   // A v0 checkpoint contained only the campaign cursor and the original balance.
   if (data.version === 0) {
-    const s = newSave(data.settings?.lang === 'ru' ? 'ru' : 'en')
+    const s = newSave(supported(data.settings?.lang) ?? 'en')
     s.level = data.level
     s.sparks = data.sparks
     s.letters = meta.letters.filter(l => l.afterLevel < s.level).map(l => l.afterLevel)
@@ -64,11 +65,12 @@ function decode(input: unknown): SaveData | null {
     return s
   }
   const { boosters, settings, seen = [] } = data
+  const lang = supported(settings?.lang)
   if (data.version !== 2 || !count(data.updatedAt) || !count(data.streak)
     || !count(data.meta) || data.meta > meta.steps.length
     || !validDate(data.lastVisitDate) || !validDate(data.dailyDoneDate)
     || !boosters || !count(boosters.undo) || !count(boosters.hint) || !count(boosters.extraFlask)
-    || !settings || !['ru', 'en'].includes(settings.lang)
+    || !settings || !lang
     || ![settings.music, settings.sound, settings.symbols].every(b => typeof b === 'boolean')
     || !Array.isArray(seen) || !seen.every(v => typeof v === 'string')
     || !Array.isArray(data.familiars) || !data.familiars.every(id => meta.familiars.some(f => f.id === id))
@@ -78,7 +80,7 @@ function decode(input: unknown): SaveData | null {
     version: 2, level: data.level, ...(data.endlessLevel ? {endlessLevel:data.endlessLevel} : {}), sparks: data.sparks, boosters: { ...boosters },
     meta: data.meta, familiars: data.familiars.slice(), letters: data.letters.slice(),
     streak: data.streak, lastVisitDate: data.lastVisitDate, dailyDoneDate: data.dailyDoneDate,
-    seen: seen.slice(), settings: { ...settings }, updatedAt: data.updatedAt,
+    seen: seen.slice(), settings: { ...settings, lang }, updatedAt: data.updatedAt,
   }
 }
 
@@ -127,7 +129,7 @@ export function loadLocal(cloud: SaveData | null = null): SaveData | null {
       const beyond=count(old.level) && old.level>balance.campaignLevels
       return decode({...old, level:beyond?balance.campaignLevels+1:old.level,
         endlessLevel:beyond?old.level:undefined, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
-        settings:{lang:lang ?? 'en',languageChosen:lang==='ru'||lang==='en',music,sound,symbols}})
+        settings:{lang:lang ?? 'en',languageChosen:!!supported(lang),music,sound,symbols}})
     }
     return decode(old)
   } catch {

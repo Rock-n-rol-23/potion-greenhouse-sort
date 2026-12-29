@@ -273,6 +273,10 @@ describe('Game campaign, daily and ads', () => {
     g.act('pause')
     g.act('settings')
     g.act('lang')
+    expect(g.screen).toBe('languages')
+    expect(g.save.settings.lang).toBe('ru')
+    g.act('lang-en')
+    expect(g.screen).toBe('settings')
     g.act('symbols')
     expect(document.documentElement.lang).toBe('en')
     const before = loadLocal()!
@@ -467,17 +471,17 @@ describe('Guided play, practice and hints', () => {
 })
 
 describe('Feedback in normal play',()=>{
-  it.each(['ru','en'] as const)('explains invalid moves and never consumes a turn in %s',lang=>{
+  it.each(['ru','en','pt-BR'] as const)('explains invalid moves and never consumes a turn in %s',lang=>{
     const g=enter(4)
     g.save.settings.lang=lang
     const ru=lang==='ru'
     g.tapFlask(3)
-    expect(g.state().toast).toBe(ru?'Колба пустая — выбери колбу с зельем':'Empty flask — choose one with potion')
+    expect(g.state().toast).toBe(ru?'Колба пустая — выбери колбу с зельем':lang==='pt-BR'?'Frasco vazio. Escolha um com poção':'Empty flask — choose one with potion')
     expect(g.shake).toBe(3)
     g.tapFlask(0)
     expect(g.state().toast).toBe('')
     g.tapFlask(1)
-    expect(g.state().toast).toBe(ru?'Колба заполнена':'This flask is full')
+    expect(g.state().toast).toBe(ru?'Колба заполнена':lang==='pt-BR'?'O frasco está cheio':'This flask is full')
     expect(g.shake).toBe(1)
     expect(g.moves).toBe(0)
     expect(g.selected).toBe(1)
@@ -485,10 +489,60 @@ describe('Feedback in normal play',()=>{
     step(g,motion.pour)
     g.tapFlask(0)
     g.tapFlask(3)
-    expect(g.state().toast).toBe(ru?'Сверху другой цвет':'Different colour on top')
+    expect(g.state().toast).toBe(ru?'Сверху другой цвет':lang==='pt-BR'?'A cor do topo é diferente':'Different colour on top')
     expect(g.shake).toBe(3)
+    const failures=window.__pgsExportAnalytics().filter(e=>e.event==='invalid_move')
+    expect(failures.map(e=>e.reason)).toEqual(['empty','full','different_color'])
     expect(g.moves).toBe(1)
     step(g,1900)
     expect(g.state().toast).toBe('')
+  })
+})
+
+describe('Language picker, clean home and campaign log', () => {
+  it('keeps the field hidden behind home and its submenus and persists the exact manual choice', () => {
+    const game = enter(4)
+    game.act('pause')
+    expect(game.onHome).toBe(false)
+    game.act('home')
+    game.act('settings')
+    game.act('lang')
+    expect(game.onHome).toBe(true)
+    expect(game.screen).toBe('languages')
+    game.act('close')
+    expect(game.save.settings.languageChosen).toBeUndefined()
+    game.act('lang')
+    game.act('lang-pt-BR')
+    expect(document.documentElement.lang).toBe('pt-BR')
+    expect(loadLocal()?.settings).toMatchObject({lang:'pt-BR', languageChosen:true})
+    game.act('close')
+    expect(game.onHome).toBe(true)
+    game.act('play')
+    expect(game.onHome).toBe(false)
+    expect(window.__pgsExportAnalytics().filter(e=>e.event==='language')).toMatchObject([
+      {source:'auto',language:'ru'}, {source:'manual',language:'pt-BR',previous:'ru'}
+    ])
+  })
+
+  it('records a single skip, distinct hints and campaign progression through the level 8 card',async()=>{
+    const g=enter(1)
+    g.act('hint')
+    g.act('hint')
+    g.tapFlask(g.selected) // repeat selects the source, cancel before using finish()
+    g.act('skipGuide')
+    g.act('skipGuide')
+    for(let level=1;level<=7;level++){
+      finish(g)
+      g.act('next')
+      await vi.advanceTimersByTimeAsync(0)
+      expect(g.level.id).toBe(level+1)
+    }
+    const events=window.__pgsExportAnalytics()
+    expect(events.filter(e=>e.event==='tutorial_skip')).toHaveLength(1)
+    expect(events.filter(e=>e.event==='hint_used')).toHaveLength(1)
+    expect(events.filter(e=>e.event==='level_complete').map(e=>e.level)).toEqual([1,2,3,4,5,6,7])
+    expect(events.filter(e=>e.event==='level_start').at(-1)).toMatchObject({mode:'campaign',level:8})
+    expect(Object.keys(JSON.parse(localStorage.getItem('lunovar_funnel_v1')!).milestones))
+      .toEqual(['started_1','completed_1','completed_2','completed_3','reached_8'])
   })
 })

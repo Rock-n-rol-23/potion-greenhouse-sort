@@ -1,37 +1,37 @@
 {
   "zones": [
-    { "id": 1, "nameRu": "Лунная корона", "nameEn": "Moon Crown" },
-    { "id": 2, "nameRu": "Небесный лис", "nameEn": "Sky Fox" }
+    { "id": 1, "nameRu": "Лунная корона", "nameEn": "Moon Crown", "namePt": "Coroa Lunar" },
+    { "id": 2, "nameRu": "Небесный лис", "nameEn": "Sky Fox", "namePt": "Raposa Celeste" }
   ],
   "steps": [
-    { "id": 1, "zone": 1, "costSparks": 3, "kind": "crown-1", "nameRu": "Заря", "nameEn": "Dawn" },
-    { "id": 2, "zone": 1, "costSparks": 4, "kind": "crown-2", "nameRu": "Луч", "nameEn": "Ray" },
-    { "id": 3, "zone": 1, "costSparks": 5, "kind": "crown-3", "nameRu": "Светоч", "nameEn": "Beacon" },
-    { "id": 4, "zone": 1, "costSparks": 5, "kind": "crown-4", "nameRu": "Венец", "nameEn": "Crest" },
-    { "id": 5, "zone": 1, "costSparks": 6, "kind": "crown-5", "nameRu": "Север", "nameEn": "North" },
-    { "id": 6, "zone": 1, "costSparks": 5, "kind": "crown-6", "nameRu": "Сумерки", "nameEn": "Dusk" },
-    { "id": 7, "zone": 1, "costSparks": 6, "kind": "crown-7", "nameRu": "Блеск", "nameEn": "Glint" },
-    { "id": 8, "zone": 1, "costSparks": 7, "kind": "crown-8", "nameRu": "Алмаз", "nameEn": "Diamond" },
-    { "id": 9, "zone": 2, "costSparks": 5, "kind": "fox-1", "nameRu": "Шорох", "nameEn": "Rustle" },
-    { "id": 10, "zone": 2, "costSparks": 6, "kind": "fox-2", "nameRu": "Ветер", "nameEn": "Wind" },
-    { "id": 11, "zone": 2, "costSparks": 6, "kind": "fox-3", "nameRu": "Дымка", "nameEn": "Haze" },
-    { "id": 12, "zone": 2, "costSparks": 7, "kind": "fox-4", "nameRu": "Полночь", "nameEn": "Midnight" },
-    { "id": 13, "zone": 2, "costSparks": 6, "kind": "fox-5", "nameRu": "Эхо", "nameEn": "Echo" },
-    { "id": 14, "zone": 2, "costSparks": 7, "kind": "fox-6", "nameRu": "Тень", "nameEn": "Shade" },
-    { "id": 15, "zone": 2, "costSparks": 7, "kind": "fox-7", "nameRu": "След", "nameEn": "Trail" },
-    { "id": 16, "zone": 2, "costSparks": 8, "kind": "fox-8", "nameRu": "Огонёк", "nameEn": "Ember" }
+    { "id": 1, "zone": 1, "costSparks": 3, "kind": "crown-1", "nameRu": "Заря", "nameEn": "Dawn", "namePt": "Aurora" },
+    { "id": 2, "zone": 1, "costSparks": 4, "kind": "crown-2", "nameRu": "Луч", "nameEn": "Ray", "namePt": "Raio" },
+    { "id": 3, "zone": 1, "costSparks": 5, "kind": "crown-3", "nameRu": "Светоч", "nameEn": "Beacon", "namePt": "Farol" },
+    { "id": 4, "zone": 1, "costSparks": 5, "kind": "crown-4", "nameRu": "Венец", "nameEn": "Crest", "namePt": "Tiara" },
+    { "id": 5, "zone": 1, "costSparks": 6, "kind": "crown-5", "nameRu": "Север", "nameEn": "North", "namePt": "Norte" },
+    { "id": 6, "zone": 1, "costSparks": 5, "kind": "crown-6", "nameRu": "Сумерки", "nameEn": "Dusk", "namePt": "Poente" },
+    { "id": 7, "zone": 1, "costSparks": 6, "kind": "crown-7", "nameRu": "Блеск", "nameEn": "Glint", "namePt": "Brilho" },
+    { "id": 8, "zone": 1, "costSparks": 7, "kind": "crown-8", "nameRu": "Алмаз", "nameEn": "Diamond", "namePt": "Diamante" },
+    { "id": 9, "zone": 2, "costSparks": 5, "kind": "fox-1", "nameRu": "Шорох", "nameEn": "Rustle", "namePt": "Sussurro" },
+    { "id": 10, "zone": 2, "costSparks": 6, "kind": "fox-2", "nameRu": "Ветер", "nameEn": "Wind", "namePt": "Vento" },
+    { "id": 11, "zone": 2, "costSparks": 6, "kind": "fox-3", "nameRu": "Дымка", "nameEn": "Haze", "namePt": "Névoa" },
+    { "id": 12, "zone": 2, "costSparks": 7, "kind": "fox-4", "nameRu": "Полночь", "nameEn": "Midnight", "namePt": "Meia-noite" },
+    { "id": 13, "zone": 2, "costSparks": 6, "kind": "fox-5", "nameRu": "Эхо", "nameEn": "Echo", "namePt": "Eco" },
+    { "id": 14, "zone": 2, "costSparks": 7, "kind": "fox-6", "nameRu": "Тень", "nameEn": "Shade", "namePt": "Sombra" },
+    { "id": 15, "zone": 2, "costSparks": 7, "kind": "fox-7", "nameRu": "След", "nameEn": "Trail", "namePt": "Rastro" },
+    { "id": 16, "zone": 2, "costSparks": 8, "kind": "fox-8", "nameRu": "Огонёк", "nameEn": "Ember", "namePt": "Brasa" }
   ],
   "familiars": [
-    { "id": "firefly", "unlockStep": 3, "nameRu": "Светлячок", "nameEn": "Firefly", "lineRu": "Я тоже звезда. Просто летаю низко!", "lineEn": "I’m a star too. I just fly lower!" },
-    { "id": "hedgehog", "unlockStep": 8, "nameRu": "Ёжик", "nameEn": "Hedgehog", "lineRu": "Примеришь лунную корону?", "lineEn": "Want to try on the Moon Crown?" },
-    { "id": "owl", "unlockStep": 12, "nameRu": "Сова", "nameEn": "Owl", "lineRu": "У созвездия выросли уши!", "lineEn": "That constellation has ears!" },
-    { "id": "fox", "unlockStep": 16, "nameRu": "Лисёнок", "nameEn": "Fox cub", "lineRu": "Спасибо! Теперь я вижу путь домой.", "lineEn": "Thanks! Now I can see my way home." }
+    { "id": "firefly", "unlockStep": 3, "nameRu": "Светлячок", "nameEn": "Firefly", "namePt": "Vaga-lume", "lineRu": "Я тоже звезда. Просто летаю низко!", "lineEn": "I’m a star too. I just fly lower!", "linePt": "Também sou estrela. Só voo baixinho!" },
+    { "id": "hedgehog", "unlockStep": 8, "nameRu": "Ёжик", "nameEn": "Hedgehog", "namePt": "Ouriço", "lineRu": "Примеришь лунную корону?", "lineEn": "Want to try on the Moon Crown?", "linePt": "Quer experimentar a Coroa Lunar?" },
+    { "id": "owl", "unlockStep": 12, "nameRu": "Сова", "nameEn": "Owl", "namePt": "Coruja", "lineRu": "У созвездия выросли уши!", "lineEn": "That constellation has ears!", "linePt": "A constelação ganhou orelhas!" },
+    { "id": "fox", "unlockStep": 16, "nameRu": "Лисёнок", "nameEn": "Fox cub", "namePt": "Raposinha", "lineRu": "Спасибо! Теперь я вижу путь домой.", "lineEn": "Thanks! Now I can see my way home.", "linePt": "Valeu! Já sei como voltar pra casa." }
   ],
   "letters": [
-    { "afterLevel": 8, "textRu": "Сегодня в телескоп я увидел, как погасла звезда. А через миг кто-то постучал в дверь обсерватории.", "textEn": "Tonight I saw a star go dark through my telescope. A moment later, someone knocked on the observatory door." },
-    { "afterLevel": 16, "textRu": "На пороге сидел лисёнок. Он принёс пустую колбу, а сам всё поглядывал на небо.", "textEn": "A fox cub sat on the doorstep. He brought an empty flask and kept looking up at the sky." },
-    { "afterLevel": 24, "textRu": "Я капнул в колбу твоё зелье. На стекле проступило созвездие с острыми ушами. Одна звезда в нём не горит.", "textEn": "One drop of your potion revealed a constellation on the glass. It has pointy ears and one dark star." },
-    { "afterLevel": 32, "textRu": "Лисёнок чихнул, и из колбы вылетела искра. Звезда снова сияет! А на стекле остался крошечный отпечаток лапы.", "textEn": "The cub sneezed. A spark shot out of the flask and the star lit up again! A tiny paw print remains on the glass." }
+    { "afterLevel": 8, "textRu": "Сегодня в телескоп я увидел, как погасла звезда. А через миг кто-то постучал в дверь обсерватории.", "textEn": "Tonight I saw a star go dark through my telescope. A moment later, someone knocked on the observatory door.", "textPt": "Olhei pelo telescópio e vi uma estrela se apagar. Logo depois, alguém bateu à porta do observatório." },
+    { "afterLevel": 16, "textRu": "На пороге сидел лисёнок. Он принёс пустую колбу, а сам всё поглядывал на небо.", "textEn": "A fox cub sat on the doorstep. He brought an empty flask and kept looking up at the sky.", "textPt": "Era uma raposinha com um frasco vazio. Ela estava sentada na soleira, de olho no céu." },
+    { "afterLevel": 24, "textRu": "Я капнул в колбу твоё зелье. На стекле проступило созвездие с острыми ушами. Одна звезда в нём не горит.", "textEn": "One drop of your potion revealed a constellation on the glass. It has pointy ears and one dark star.", "textPt": "Pinguei uma gota da sua poção no frasco. Surgiu no vidro uma constelação de orelhas pontudas. Faltava uma estrela." },
+    { "afterLevel": 32, "textRu": "Лисёнок чихнул, и из колбы вылетела искра. Звезда снова сияет! А на стекле остался крошечный отпечаток лапы.", "textEn": "The cub sneezed. A spark shot out of the flask and the star lit up again! A tiny paw print remains on the glass.", "textPt": "A raposinha espirrou e uma faísca saltou do frasco. A estrela voltou a brilhar! No vidro ficou uma patinha marcada." }
   ],
   "streakRewards": [
     { "sparks": 1, "booster": null },

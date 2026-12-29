@@ -1,3 +1,4 @@
+import { supported, type Language } from '../core/language'
 import type { SaveData } from '../core/save'
 import config from '../config/ads.json'
 
@@ -16,15 +17,8 @@ export interface PlatformAdapter {
   showRewarded(): Promise<boolean>
   loadData(): Promise<SaveData | null>
   saveData(data: SaveData): Promise<void>
-  getLang(): 'ru' | 'en'
+  getLang(): Language
   onPause?(listener: (paused: boolean) => void): void
-}
-
-type Language = SaveData['settings']['lang']
-
-function supported(locale?: string | null): Language | undefined {
-  const code = locale?.trim().toLowerCase().split(/[-_]/, 1)[0]
-  return code === 'ru' || code === 'en' ? code : undefined
 }
 
 export function language(locale?: string): Language {
@@ -39,10 +33,11 @@ export function launchLanguage(
   settings?: SaveData['settings'],
   preview?: string | null
 ): Language {
-  if (settings?.languageChosen === true) return settings.lang
+  const chosen = settings?.languageChosen === true && supported(settings.lang)
+  if (chosen) return chosen
   const requested = supported(preview)
   if (requested) return requested
-  try { return platform.getLang() } catch { return language() }
+  try { return supported(platform.getLang()) ?? language() } catch { return language() }
 }
 
 // SDK failures, ad blockers or connectivity loss must never lock the board.

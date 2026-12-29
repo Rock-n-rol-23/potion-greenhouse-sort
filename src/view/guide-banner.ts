@@ -5,18 +5,18 @@ import {type Ctx,ink,label,oval,rect,star,vertical} from './paint'
 export function guideBanner(c:Ctx,g:Game,w:number,h:number,btn:Buttons,guideBottom:number,feedback?:string){
   const move=g.guideMove
   if(!move)return
-  const tr=(ru:string,en:string)=>g.tr(ru,en)
+  const tr=(ru:string,en:string,pt:string)=>g.tr(ru,en,pt)
   const manual=!!g.hint,ready=g.selected===move.from
   const empty=!g.board[move.to].layers.length
   // Pressing Hint in a lesson changes the button, not the learning goal.
-  const title=g.teaching?tr('Урок ','Lesson ')+g.level.id+'/3':tr('Подсказка','Hint')
+  const title=g.teaching?tr('Урок ','Lesson ','Lição ')+g.level.id+'/3':tr('Подсказка','Hint','Dica')
   const rule=!g.teaching
-    ?empty?tr('В пустую колбу','Pour into an empty flask'):tr('Совмести цвета','Match the colours')
-    :g.level.id===1?tr('Собери 4 слоя одного цвета','Collect 4 layers of one colour')
-    :g.level.id===2?tr('Совмести верхние цвета','Match the top colours')
-    :empty?tr('В пустую колбу — любой цвет','An empty flask takes any colour')
-    :tr('Собери цвета отдельно','Separate the colours')
-  const action=ready?tr('Перелей в колбу','Pour into flask'):tr('Нажми на колбу','Tap flask')
+    ?empty?tr('В пустую колбу','Pour into an empty flask','Use um frasco vazio'):tr('Совмести цвета','Match the colours','Combine as cores')
+    :g.level.id===1?tr('Собери 4 слоя одного цвета','Collect 4 layers of one colour','Junte 4 camadas da mesma cor')
+    :g.level.id===2?tr('Совмести верхние цвета','Match the top colours','Combine as cores do topo')
+    :empty?tr('В пустую колбу — любой цвет','An empty flask takes any colour','Frasco vazio aceita qualquer cor')
+    :tr('Собери цвета отдельно','Separate the colours','Separe as cores')
+  const action=ready?tr('Перелей в колбу','Pour into flask','Despeje no frasco'):tr('Нажми на колбу','Tap flask','Toque no frasco')
   const rail=h<520&&w>=480
   const desktop=w>=550&&h>=590
   const width=Math.min(w-(rail?108:20),desktop?540:512)
@@ -62,7 +62,7 @@ export function guideBanner(c:Ctx,g:Game,w:number,h:number,btn:Buttons,guideBott
   rect(c,bx-bw/2,by,bw,bh,bh/2,
     manual?vertical(c,by,bh,'#fff0a5','#ffbe50'):'#474677',
     manual?'#fff5ba':'#aaaad9',1.2)
-  label(c,manual?tr('Сделать ход','Play move'):tr('Пропустить','Skip'),bx,mid,desktop?18:15,
+  label(c,manual?tr('Сделать ход','Play move','Fazer jogada'):tr('Пропустить','Skip','Pular'),bx,mid,desktop?18:15,
     manual?'#422437':'#faf4ff',bw-13,800)
   btn[manual?'playHint':'skipGuide']={x:bx,y:mid,w:bw+8,h:Math.max(44,bh)}
 }

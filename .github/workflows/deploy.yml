@@ -30,6 +30,10 @@ jobs:
           name: screenshots-${{ matrix.width }}
           path: artifacts/screens
   matrix:
+    strategy:
+      fail-fast: false
+      matrix:
+        lang: [ru, en, pt-BR]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -39,11 +43,12 @@ jobs:
       - run: npm ci
       - run: npm run matrix
         env:
+          PGS_LANG: ${{ matrix.lang }}
           REVIEW_IMAGES: ${{ contains(github.event.head_commit.message, '[screens]') }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Lunovar-matrix
+          name: Lunovar-matrix-${{ matrix.lang }}
           path: artifacts/matrix
           if-no-files-found: error
   media:

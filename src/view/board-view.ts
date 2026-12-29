@@ -53,7 +53,7 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   spark(c,a-21,y,1.04)
   label(c,String(g.save.sparks),a+11,y,20,'#fff3c1',40)
   buttons.observatory={x:a,y,w:80,h:44}
-  const title=g.daily?g.tr('Зелье дня','Daily brew'):g.tr('Уровень ','Level ')+g.level.id
+  const title=g.daily?g.tr('Зелье дня','Daily brew','Poção do dia'):g.tr('Уровень ','Level ','Nível ')+g.level.id
   const max=Math.min(195,w-(w<355?211:244))
   const tx=Math.min(max,title.length*14)
   label(c,title,center,y-1,w<420?23:27,'#fff3c2',max,900,'#132431')
@@ -63,7 +63,7 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   }
   const tough=g.level.difficulty==='hard'||g.level.difficulty==='superhard'
   if(tough&&!g.daily){
-    label(c,g.level.difficulty==='hard'?g.tr('Сложный','Hard'):g.tr('Очень сложный','Expert'),center,y+21,14,'#ffcd65',162,800,'#212936')
+    label(c,g.level.difficulty==='hard'?g.tr('Сложный','Hard','Difícil'):g.tr('Очень сложный','Expert','Muito difícil'),center,y+21,14,'#ffcd65',162,800,'#212936')
   }else{
     for(const side of [-1,1])rect(c,center+(side>0?8:-47),y+18,39,1.5,1,'#f6cc7ab8')
     star(c,center,y+19,4.2,'#ffe899')
@@ -73,7 +73,7 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   buttons.pause={x:b,y,w:46,h:46}
   const lx=b-48
   coin(c,lx,y,19,['#625495','#392c68','#171630'])
-  label(c,g.tr('EN','RU'),lx,y,14,'#ffedbd',26,900)
+  label(c,g.tr('RU','EN','PT'),lx,y,14,'#ffedbd',26,900)
   buttons.lang={x:lx,y,w:44,h:44}
 }
 export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
@@ -159,7 +159,7 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   }
   c.restore()
   header(c,g,w,h,btn)
-  const labels=[g.tr('Отмена','Undo'),g.tr('Подсказка','Hint'),g.tr('Колба','Flask')]
+  const labels=[g.tr('Отмена','Undo','Desfazer'),g.tr('Подсказка','Hint','Dica'),g.tr('Колба','Flask','Frasco')]
   const tones=[['#48babd','#157681','#114055'],['#ffbd56','#e48338','#953831'],['#93d961','#41985f','#165850']]
   for(let i=0;i<3;i++){
     const {x,y,hit}=tools[i],id=boosters[i]

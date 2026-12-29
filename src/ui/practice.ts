@@ -1,4 +1,5 @@
 import {amount, canSelect, complete, pour, won} from '../core/rules'
+import type {Language} from '../core/language'
 import type {Flask} from '../core/state'
 import {flask} from '../view/flask-view'
 import type {Buttons} from '../view/layout'
@@ -73,38 +74,39 @@ export class Practice {
   }
 }
 
-function instruction(p:Practice,ru:boolean){
-  const tr=(r:string,e:string)=>ru?r:e
+type Translate = (ru:string,en:string,pt:string)=>string
+
+function instruction(p:Practice,tr:Translate){
   if(p.finished)return [
-    tr('Все три урока пройдены!','All three lessons complete!'),
-    tr('За победы получай искры. Зажигай ими звёзды в обсерватории.','Win levels to earn sparks. Light up stars in the observatory.')
+    tr('Все три урока пройдены!','All three lessons complete!','Você concluiu as 3 lições!'),
+    tr('За победы получай искры. Зажигай ими звёзды в обсерватории.','Win levels to earn sparks. Light up stars in the observatory.','Ganhe faíscas a cada vitória e acenda estrelas no observatório.')
   ]
   if(p.solved)return [
-    tr('Отлично получилось!','Nicely done!'),
-    p.step===0?tr('Четыре слоя одного цвета заполняют колбу. Пробка появится сама.','Four layers of one colour fill a flask. The cork pops in by itself.')
-      :tr('Оба цвета собраны. Дальше попробуем освободить место.','Both colours are sorted. Next, let’s make room for a pour.')
+    tr('Отлично получилось!','Nicely done!','Muito bem!'),
+    p.step===0?tr('Четыре слоя одного цвета заполняют колбу. Пробка появится сама.','Four layers of one colour fill a flask. The cork pops in by itself.','Com quatro camadas da mesma cor, o frasco se fecha sozinho.')
+      :tr('Оба цвета собраны. Дальше попробуем освободить место.','Both colours are sorted. Next, let’s make room for a pour.','Você separou as duas cores. Agora vamos abrir espaço.')
   ]
   const tip=[
-    tr('Собери четыре синих слоя в одной колбе.','Bring all four blue layers together in one flask.'),
-    tr('Переливается верхний цвет. Он должен совпадать в обеих колбах.','Only the top colour moves. Match the top colours in both flasks.'),
-    tr('В пустую колбу можно лить любой цвет. Раздели два зелья.','An empty flask takes any colour. Separate the two potions.')
+    tr('Собери четыре синих слоя в одной колбе.','Bring all four blue layers together in one flask.','Junte as quatro camadas azuis em um só frasco.'),
+    tr('Переливается верхний цвет. Он должен совпадать в обеих колбах.','Only the top colour moves. Match the top colours in both flasks.','Só a cor de cima se move. Combine as cores do topo.'),
+    tr('В пустую колбу можно лить любой цвет. Раздели два зелья.','An empty flask takes any colour. Separate the two potions.','Um frasco vazio aceita qualquer cor. Separe as duas poções.')
   ][p.step]
   const feedback={
-    empty:tr('Эта колба пустая. Выбери колбу с зельем.','This flask is empty. Pick one with potion in it.'),
-    sealed:tr('Пробка означает, что зелье готово. Попробуй другую колбу.','A cork means the potion is ready. Try another flask.'),
-    blocked:tr('Для этого зелья пока нет места. Начни с колбы под стрелкой.','There’s no room for this potion yet. Start with the flask under the arrow.'),
-    full:tr('Здесь нет места. Выбери колбу под стрелкой.','This flask is full. Try the one under the arrow.'),
-    different:tr('Сверху разные цвета. Найди колбу с таким же верхним слоем.','The top colours are different. Look for a matching top layer.')
+    empty:tr('Эта колба пустая. Выбери колбу с зельем.','This flask is empty. Pick one with potion in it.','Este frasco está vazio. Escolha um com poção.'),
+    sealed:tr('Пробка означает, что зелье готово. Попробуй другую колбу.','A cork means the potion is ready. Try another flask.','A rolha indica que a poção está pronta. Tente outro frasco.'),
+    blocked:tr('Для этого зелья пока нет места. Начни с колбы под стрелкой.','There’s no room for this potion yet. Start with the flask under the arrow.','Falta espaço para esta poção. Comece pelo frasco indicado.'),
+    full:tr('Здесь нет места. Выбери колбу под стрелкой.','This flask is full. Try the one under the arrow.','Este frasco está cheio. Tente o que a seta indica.'),
+    different:tr('Сверху разные цвета. Найди колбу с таким же верхним слоем.','The top colours are different. Look for a matching top layer.','As cores do topo não combinam. Tente outro frasco.')
   }
-  const action=p.selected<0?tr('Выбери колбу','Pick a flask')
-    :p.board[p.guide]?.layers.length?tr('Нажми на тот же цвет','Tap the matching colour')
-    :tr('Нажми на пустую колбу','Tap the empty flask')
+  const action=p.selected<0?tr('Выбери колбу','Pick a flask','Escolha um frasco')
+    :p.board[p.guide]?.layers.length?tr('Нажми на тот же цвет','Tap the matching colour','Toque na mesma cor')
+    :tr('Нажми на пустую колбу','Tap the empty flask','Toque no frasco vazio')
   return [action,p.feedback?feedback[p.feedback]:tip]
 }
 
-export function drawPractice(c:Ctx,p:Practice,ru:boolean,w:number,h:number,t:number,elapsed:number,buttons:Buttons){
-  const tr=(r:string,e:string)=>ru?r:e
-  const title=tr('Практика','Practice')+'   '+(p.step+1)+' / '+lessons.length
+export function drawPractice(c:Ctx,p:Practice,lang:Language,w:number,h:number,t:number,elapsed:number,buttons:Buttons){
+  const tr:Translate=(ru,en,pt)=>lang==='pt-BR'?pt:lang==='ru'?ru:en
+  const title=tr('Практика','Practice','Prática')+'   '+(p.step+1)+' / '+lessons.length
   const panel=new Panel(c,buttons,w,h,463,title,elapsed,267)
   const guide=p.guide, transfer=p.transfer
   const progress=transfer?clamp((t-transfer.at)/340):1
@@ -147,15 +149,15 @@ export function drawPractice(c:Ctx,p:Practice,ru:boolean,w:number,h:number,t:num
   }
 
   panel.right()
-  const [action,tip]=instruction(p,ru)
+  const [action,tip]=instruction(p,tr)
   panel.text(action,292,20,p.feedback?'#8b4029':teal,268,800)
   panel.paragraph(tip,345,16,266)
   if(p.solved&&!p.finished){
-    panel.button('practiceNext',tr('Дальше','Next'),411,'green',-69,128,49)
-    panel.button('close',tr('Назад','Back'),411,'paper',69,128,49)
+    panel.button('practiceNext',tr('Дальше','Next','Próximo'),411,'green',-69,128,49)
+    panel.button('close',tr('Назад','Back','Voltar'),411,'paper',69,128,49)
   }else{
-    panel.button(p.finished?'practiceAgain':'practiceReset',tr('Заново','Restart'),411,'paper',-69,128,49)
-    panel.button('close',p.finished?tr('Готово','Done'):tr('Назад','Back'),411,p.finished?'green':'blue',69,128,49)
+    panel.button(p.finished?'practiceAgain':'practiceReset',tr('Заново','Restart','Reiniciar'),411,'paper',-69,128,49)
+    panel.button('close',p.finished?tr('Готово','Done','Concluir'):tr('Назад','Back','Voltar'),411,p.finished?'green':'blue',69,128,49)
   }
   panel.end()
 }

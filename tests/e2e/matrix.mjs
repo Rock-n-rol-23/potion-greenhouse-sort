@@ -4,7 +4,10 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 
 const sizes = [[375, 667], [390, 844], [844, 390], [1440, 900]]
-const languages = ['ru', 'en']
+const locales = {ru: 'ru-RU', en: 'en-US', 'pt-BR': 'pt-BR'}
+const languages = Object.keys(locales).filter(lang => !process.env.PGS_LANG || process.env.PGS_LANG === lang)
+assert.ok(languages.length, 'Unsupported PGS_LANG')
+let shotCount = 0
 const failures = []
 let server, browser
 try {
@@ -20,7 +23,7 @@ try {
       const id = width + 'x' + height + '/' + lang
       try {
         await run(base, id, { width, height }, lang)
-        console.log('PASS', id, '14 PNG · lessons → victory → level 4 → error → first star → migrated profile')
+        console.log('PASS', id, 'lessons → victory → level 4 → error → menu → settings → language list → practice → first star → migrated profile')
       } catch (error) {
         console.error('FAIL', id, error)
         failures.push(id)
@@ -29,7 +32,7 @@ try {
   }
   assert.deepEqual(failures, [], 'Failed scenarios: ' + failures.join(', '))
   if (process.env.REVIEW_IMAGES === 'true') await reviewImages(browser)
-  console.log('Matrix complete:', sizes.map(s => s.join('x')).join(', '), '× RU/EN · 112 native PNG · 0 errors')
+  console.log('Matrix complete:', sizes.map(s => s.join('x')).join(', '), '×', languages.join('/'), shotCount, 'native PNG · 0 errors')
 } finally {
   await browser?.close()
   await server?.close()
@@ -80,7 +83,7 @@ async function run(base, id, viewport, lang) {
   const { width, height } = viewport
   const mobile = width < 1000
   const page = await browser.newPage({
-    viewport, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile, locale: lang === 'ru' ? 'ru-RU' : 'en-US'
+    viewport, deviceScaleFactor: 1, isMobile: mobile, hasTouch: mobile, locale: locales[lang]
   })
   const errors = []
   page.on('pageerror', e => errors.push(e.stack || e.message))
@@ -118,32 +121,36 @@ async function run(base, id, viewport, lang) {
       ({ id, l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 }))
     checkBoxes(name + ' controls', controls, width, height)
     for (const boxes of layers) checkBoxes(name + ' text', boxes, Math.min(width, 620), height)
+    shotCount++
     return layers.flat().map(box => box.id).join(' ')
   }
 
   try {
     const url = new URL(base)
-    const ru = lang === 'ru'
+    const ru = lang === 'ru', pt = lang === 'pt-BR'
+    const source = pt ? /Toque no frasco 1/ : ru ? /Нажми на колбу 1/ : /Tap flask 1/
     // Rely on the browser locale. Don't force language with a query parameter.
     for (const level of [1, 2]) {
       url.search = '?level=' + level + '&debug=1'
       await page.goto(url.href)
       await until('play', { level })
       const title = await shot('00-lesson-' + level)
-      assert.ok(title.includes((ru ? 'Урок ' : 'Lesson ') + level + '/3'))
-      assert.match(title, ru ? /Нажми на колбу 1/ : /Tap flask 1/)
-      assert.match(title, level === 1 ? (ru ? /4 слоя/ : /4 layers/) : (ru ? /верхние цвета/ : /top colours/))
+      assert.ok(title.includes((pt ? 'Lição ' : ru ? 'Урок ' : 'Lesson ') + level + '/3'))
+      assert.match(title, source)
+      assert.match(title, pt ? /Pular/ : ru ? /Пропустить/ : /Skip/)
+      assert.match(title, level === 1 ? (pt ? /4 camadas/ : ru ? /4 слоя/ : /4 layers/)
+        : (pt ? /cores do topo/ : ru ? /верхние цвета/ : /top colours/))
     }
     url.search = '?level=3&debug=1'
     await page.goto(url.href)
-    const lesson = ru ? /Урок 3\s*\/\s*3.*В пустую колбу/i : /Lesson 3\s*\/\s*3.*empty flask/i
+    const lesson = pt ? /Lição 3.*Frasco vazio/i : ru ? /Урок 3\s*\/\s*3.*В пустую колбу/i : /Lesson 3\s*\/\s*3.*empty flask/i
     for (let moves = 0; moves < 4; moves++) {
       const { guideMove } = await until('play', { level: 3, moves, selected: -1 })
       assert.ok(guideMove)
       if (!moves) {
         const text = await shot('01-source')
         assert.match(text, lesson)
-        assert.match(text, ru ? /Нажми на колбу 1/ : /Tap flask 1/)
+        assert.match(text, source)
       }
       await tap('flask' + guideMove.from)
       const chosen = await until('play', { selected: guideMove.from })
@@ -151,7 +158,7 @@ async function run(base, id, viewport, lang) {
       if (!moves) {
         const text = await shot('02-target')
         assert.match(text, lesson)
-        assert.match(text, ru ? /Перелей в колбу 2/ : /Pour into flask 2/)
+        assert.match(text, pt ? /Despeje no frasco 2/ : ru ? /Перелей в колбу 2/ : /Pour into flask 2/)
       }
       await tap('flask' + guideMove.to)
     }
@@ -159,7 +166,7 @@ async function run(base, id, viewport, lang) {
     assert.equal(victory.save.sparks, 3)
     const winText = await shot('03-win', 850)
     assert.match(winText, /\+2/)
-    assert.match(winText, ru ? /звезд.*Дальше/i : /star.*Next/i)
+    assert.match(winText, pt ? /estrela.*Próximo/i : ru ? /звезд.*Дальше/i : /star.*Next/i)
     await tap('next')
     const fourth = await until('play', { level: 4, moves: 0 })
     await shot('04-level')
@@ -168,7 +175,7 @@ async function run(base, id, viewport, lang) {
     const message = await shot('05-feedback', 170)
     assert.equal(invalid.moves, 0)
     assert.deepEqual(invalid.board, fourth.board)
-    assert.match(invalid.toast, ru ? /пустая/i : /empty/i)
+    assert.match(invalid.toast, pt ? /Frasco vazio/i : ru ? /пустая/i : /empty/i)
     assert.ok(message.includes(invalid.toast), 'Missing visible feedback')
     await tap('pause')
     await until('pause')
@@ -176,8 +183,27 @@ async function run(base, id, viewport, lang) {
     const home = await until('home')
     assert.ok(!home.buttons.letter && !home.buttons.daily)
     const menu = await shot('06-home')
-    assert.match(menu, ru ? /Зелье дня.*Откроется на уровне 10/i : /Daily.*Unlocks at level 10/i)
-    assert.doesNotMatch(menu, /Письма|Letters/i)
+    assert.match(menu, pt ? /Poção do dia.*Disponível no nível 10/i : ru ? /Зелье дня.*Откроется на уровне 10/i : /Daily.*Unlocks at level 10/i)
+    assert.doesNotMatch(menu, /Письма|Letters|Cartas/i)
+    await tap('settings')
+    await until('settings')
+    const settings = await shot('06-settings')
+    assert.ok(settings.includes(pt ? 'Idioma: Português (Brasil)' : ru ? 'Язык: Русский' : 'Language: English'))
+    await tap('lang')
+    const picker = await until('languages')
+    for (const code of Object.keys(locales)) assert.ok(picker.buttons['lang-' + code])
+    assert.match(await shot('06-languages'), /Русский.*English.*Português/)
+    await tap('lang-' + lang)
+    const chosen = await until('settings')
+    assert.equal(chosen.save.settings.lang, lang)
+    assert.equal(chosen.save.settings.languageChosen, true)
+    await tap('close')
+    await until('home')
+    await tap('practice')
+    await until('practice')
+    assert.match(await shot('06-practice'), pt ? /Prática/ : ru ? /Практика/ : /Practice/)
+    await tap('close')
+    await until('home')
     await tap('observatory')
     await until('observatory')
     assert.match(await shot('07-observatory'), /0\s*\/\s*16/)
@@ -201,10 +227,10 @@ async function run(base, id, viewport, lang) {
     assert.equal(await page.evaluate(() => localStorage.getItem('lunovar_save_v1')), old)
     assert.ok(resumed.buttons.letter && resumed.buttons.daily)
     const unlocked = await shot('09-unlocked')
-    assert.match(unlocked, ru ? /Зелье дня.*Письма/ : /Daily brew.*Letters/)
+    assert.match(unlocked, pt ? /Poção do dia.*Cartas/ : ru ? /Зелье дня.*Письма/ : /Daily brew.*Letters/)
     await tap('letter')
     await until('letter')
-    assert.match(await shot('10-letter'), ru ? /Письмо астронома/ : /Astronomer/)
+    assert.match(await shot('10-letter'), pt ? /Carta do astrônomo/ : ru ? /Письмо астронома/ : /Astronomer/)
     await tap('close')
     await until('home')
     await tap('daily')
@@ -214,7 +240,18 @@ async function run(base, id, viewport, lang) {
     await until('home')
     await tap('observatory')
     await until('observatory')
-    assert.match(await shot('12-fox'), ru ? /Небесный лис/ : /Sky Fox/)
+    assert.match(await shot('12-fox'), pt ? /Raposa Celeste/ : ru ? /Небесный лис/ : /Sky Fox/)
+
+    if (pt) {
+      for (const [level, title] of [[8, 'Camada oculta'], [18, 'Cortina mágica'], [32, 'Frasco congelado'], [46, 'Selo de cor']]) {
+        url.search = '?level=' + level + '&debug=1'
+        await page.goto(url.href)
+        await until('learn', {level})
+        assert.ok((await shot('card-' + level)).includes(title))
+        await tap('close')
+        await until('play', { level })
+      }
+    }
     assert.deepEqual(errors, [])
   } catch (e) {
     await page.screenshot({ path: dir + '/failure.png' }).catch(() => {})
@@ -229,13 +266,12 @@ async function run(base, id, viewport, lang) {
 // unpack Actions artifacts. Only include the fixed, synthetic test profile.
 async function reviewImages(browser) {
   const scratch = await browser.newPage()
-  const proofs = [
-    '390x844/ru/06-home', '390x844/ru/03-win', '390x844/ru/08-star',
-    '375x667/ru/05-feedback', '375x667/en/04-level', '390x844/en/07-observatory',
-    '844x390/ru/02-target', '844x390/en/01-source',
-    '1440x900/ru/01-source', '1440x900/en/02-target',
-    '375x667/ru/12-fox', '375x667/en/09-unlocked'
-  ]
+  const proofs = languages.flatMap(lang => [
+    ...sizes.map(([w,h]) => w + 'x' + h + '/' + lang + '/00-lesson-1'),
+    '375x667/' + lang + '/06-home', '844x390/' + lang + '/06-home',
+    '375x667/' + lang + '/06-settings', '844x390/' + lang + '/06-settings',
+    '375x667/' + lang + '/06-languages'
+  ])
   console.log('::group::Review thumbnails (WebP)')
   for (const path of proofs) {
     const png = await readFile('artifacts/matrix/' + path + '.png')
