@@ -4,6 +4,8 @@ import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 
 const sizes = [[375, 667], [390, 844], [844, 390], [1440, 900]]
+  .filter(([width]) => !process.env.PGS_SIZES || process.env.PGS_SIZES.split(',').includes(String(width)))
+assert.ok(sizes.length, 'No matching viewport')
 const locales = {ru: 'ru-RU', en: 'en-US', 'pt-BR': 'pt-BR'}
 const languages = Object.keys(locales).filter(lang => !process.env.PGS_LANG || process.env.PGS_LANG === lang)
 assert.ok(languages.length, 'Unsupported PGS_LANG')
@@ -122,7 +124,9 @@ async function run(base, id, viewport, lang) {
     checkBoxes(name + ' controls', controls, width, height)
     for (const boxes of layers) checkBoxes(name + ' text', boxes, Math.min(width, 620), height)
     shotCount++
-    return layers.flat().map(box => box.id).join(' ')
+    const copy = layers.flat().map(box => box.id).join(' ')
+    assert.doesNotMatch(copy, /письм|letter|carta/iu, 'Obsolete menu copy on ' + name)
+    return copy
   }
 
   try {
@@ -169,7 +173,9 @@ async function run(base, id, viewport, lang) {
     assert.match(winText, pt ? /estrela.*Próximo/i : ru ? /звезд.*Дальше/i : /star.*Next/i)
     await tap('next')
     const fourth = await until('play', { level: 4, moves: 0 })
-    await shot('04-level')
+    assert.equal(fourth.comboTargets.length, 2)
+    assert.ok(fourth.comboBanner)
+    assert.match(await shot('04-level'), pt ? /Complete as cores/ : ru ? /Собери отмеченные/ : /Complete the marked/)
     await tap('flask' + fourth.board.findIndex(f => !f.layers.length))
     const invalid = await until('play', { level: 4, moves: 0 })
     const message = await shot('05-feedback', 170)
@@ -182,12 +188,14 @@ async function run(base, id, viewport, lang) {
     await tap('home')
     const home = await until('home')
     assert.ok(!home.buttons.letter && !home.buttons.daily)
+    assert.equal(home.buttons.settings.w, home.buttons.play.w)
     const menu = await shot('06-home')
     assert.match(menu, pt ? /Poção do dia.*Disponível no nível 10/i : ru ? /Зелье дня.*Откроется на уровне 10/i : /Daily.*Unlocks at level 10/i)
     assert.doesNotMatch(menu, /Письма|Letters|Cartas/i)
     await tap('settings')
     await until('settings')
     const settings = await shot('06-settings')
+    assert.ok(settings.includes(pt ? 'Símbolos nas cores' : ru ? 'Значки на слоях' : 'Layer symbols'))
     assert.ok(settings.includes(pt ? 'Idioma: Português (Brasil)' : ru ? 'Язык: Русский' : 'Language: English'))
     await tap('lang')
     const picker = await until('languages')
@@ -225,14 +233,10 @@ async function run(base, id, viewport, lang) {
     assert.equal(resumed.save.meta, 9)
     assert.deepEqual(resumed.save.letters, [8])
     assert.equal(await page.evaluate(() => localStorage.getItem('lunovar_save_v1')), old)
-    assert.ok(resumed.buttons.letter && resumed.buttons.daily)
+    assert.ok(!resumed.buttons.letter && resumed.buttons.daily)
     const unlocked = await shot('09-unlocked')
-    assert.match(unlocked, pt ? /Poção do dia.*Cartas/ : ru ? /Зелье дня.*Письма/ : /Daily brew.*Letters/)
-    await tap('letter')
-    await until('letter')
-    assert.match(await shot('10-letter'), pt ? /Carta do astrônomo/ : ru ? /Письмо астронома/ : /Astronomer/)
-    await tap('close')
-    await until('home')
+    assert.match(unlocked, pt ? /Poção do dia/ : ru ? /Зелье дня/ : /Daily brew/)
+    assert.equal(resumed.buttons.settings.w, resumed.buttons.play.w)
     await tap('daily')
     assert.ok((await until('daily')).buttons.challenge)
     await shot('11-daily')
@@ -242,16 +246,97 @@ async function run(base, id, viewport, lang) {
     await until('observatory')
     assert.match(await shot('12-fox'), pt ? /Raposa Celeste/ : ru ? /Небесный лис/ : /Sky Fox/)
 
-    if (pt) {
-      for (const [level, title] of [[8, 'Camada oculta'], [18, 'Cortina mágica'], [32, 'Frasco congelado'], [46, 'Selo de cor']]) {
-        url.search = '?level=' + level + '&debug=1'
-        await page.goto(url.href)
-        await until('learn', {level})
-        assert.ok((await shot('card-' + level)).includes(title))
-        await tap('close')
-        await until('play', { level })
-      }
+    const openLevel = async (level, screen = 'play') => {
+      url.search = '?level=' + level + '&debug=1'
+      await page.goto(url.href)
+      return until(screen, {level})
     }
+    const pour = async (from, to, moves) => {
+      await tap('flask' + from)
+      await until('play', {selected: from})
+      await tap('flask' + to)
+      return until('play', {moves})
+    }
+    for (const [level, ruName, enName, ptName] of [
+      [8,'Скрытый слой','Hidden layer','Camada oculta'],
+      [18,'Волшебная штора','Magic curtain','Cortina mágica'],
+      [32,'Ледяная колба','Frozen flask','Frasco congelado'],
+      [46,'Цветная печать','Colour seal','Selo de cor']
+    ]) {
+      await openLevel(level, 'learn')
+      assert.ok((await shot('card-' + level)).includes(pt ? ptName : ru ? ruName : enName))
+      await tap('close')
+      await until('play', {level})
+    }
+    await openLevel(4)
+    await page.evaluate(() => window.__pgs.solve())
+    const combo = await until('win')
+    assert.ok(combo.comboComplete && combo.comboAwarded)
+    assert.deepEqual(Object.keys(combo.buttons), ['next'])
+    const win = await shot('win-combo', 850)
+    assert.ok(win.includes(pt ? 'Constelação: +1' : ru ? 'Созвездие: +1' : 'Constellation: +1'))
+    await tap('next')
+    await until('play',{level:5})
+    await openLevel(12, 'learn')
+    assert.match(await shot('card-12'), pt ? /Fases da lua/ : ru ? /Фазы луны/ : /Moon phases/)
+    await tap('close')
+    await until('play',{moonLesson:'watch'})
+    await shot('12-watch')
+    await pour(6,3,1)
+    await shot('12-guide')
+    assert.equal((await pour(4,6,2)).phase,'full')
+    await shot('12-full',525)
+    await openLevel(14)
+    await pour(6,3,1)
+    assert.equal((await pour(1,6,2)).phase,'full')
+    await shot('14-full',525)
+    await tap('moonRule')
+    await until('learn')
+    await tap('close')
+    assert.equal((await until('play')).moonLesson,undefined)
+    await openLevel(16,'learn')
+    assert.match(await shot('card-16'),pt ? /Lua nova/ : ru ? /Новолуние/ : /New moon/)
+    await tap('close')
+    await until('play',{moonLesson:'watch'})
+    await shot('16-guide')
+    await pour(5,1,1)
+    assert.equal((await pour(6,5,2)).moonLesson,'soon')
+    await shot('16-before',525)
+    const dark = await pour(6,1,3)
+    assert.equal(dark.phase,'new')
+    await shot('16-new',525)
+    const lunar = dark.board.findIndex(f=>f.lunar)
+    await tap('flask'+lunar)
+    const blocked=await until('play',{selected:-1,moves:3})
+    assert.match(blocked.toast,pt?/Frasco lunar/:ru?/Лунная колба закрыта/:/Moon flask closed/)
+    await shot('16-closed',200)
+    await tap('skipMoon')
+    await until('play')
+    await tap('hint')
+    const hint=await until('play')
+    assert.ok(hint.hint && ![hint.hint.from,hint.hint.to].includes(lunar))
+    assert.ok(hint.buttons.moonRule)
+    await shot('16-hint')
+    await tap('undo')
+    await until('play',{phase:'full',moves:2})
+    // All three adjacent hues are visible, including a bright fuchsia top.
+    const rich=await openLevel(60)
+    const colors=new Set(rich.board.flatMap(f=>f.layers))
+    assert.ok(colors.size>=10 && [6,7,9].every(c=>colors.has(c)))
+    assert.equal(rich.showSymbols,true)
+    await shot('60-symbols',550)
+    await tap('pause')
+    await until('pause')
+    await tap('settings')
+    await until('settings')
+    await tap('symbols')
+    await until('settings',{showSymbols:false})
+    await tap('close')
+    await until('pause')
+    await tap('continue')
+    const plain=await until('play',{level:60,showSymbols:false})
+    assert.deepEqual(plain.board,rich.board)
+    await shot('60-potions',550)
     assert.deepEqual(errors, [])
   } catch (e) {
     await page.screenshot({ path: dir + '/failure.png' }).catch(() => {})
@@ -266,12 +351,11 @@ async function run(base, id, viewport, lang) {
 // unpack Actions artifacts. Only include the fixed, synthetic test profile.
 async function reviewImages(browser) {
   const scratch = await browser.newPage()
-  const proofs = languages.flatMap(lang => [
-    ...sizes.map(([w,h]) => w + 'x' + h + '/' + lang + '/00-lesson-1'),
-    '375x667/' + lang + '/06-home', '844x390/' + lang + '/06-home',
-    '375x667/' + lang + '/06-settings', '844x390/' + lang + '/06-settings',
-    '375x667/' + lang + '/06-languages'
-  ])
+  const proofs = languages.flatMap(lang => sizes.flatMap(([w,h])=>{
+    const names = w===375 || w===844 ? ['04-level','12-full','16-before','16-new','win-combo','06-home'] : []
+    if(w===375 || w===1440) names.push('60-potions','60-symbols')
+    return names.map(name => w+'x'+h+'/'+lang+'/'+name)
+  }))
   console.log('::group::Review thumbnails (WebP)')
   for (const path of proofs) {
     const png = await readFile('artifacts/matrix/' + path + '.png')

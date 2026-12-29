@@ -1,5 +1,4 @@
 import config from '../config/balance.json'
-import { meta } from './meta'
 import type { Level } from './state'
 import type { SaveData } from './save'
 
@@ -27,12 +26,11 @@ export function buyBooster(s: SaveData, key: Booster): boolean {
 export interface WinReward {
   sparks: number
   chest: { sparks: number, booster: Booster } | null
-  letter: number | null
 }
 
 /** Credit the first clear atomically. The optional ad doubles only the win amount. */
 export function winCampaign(s: SaveData, level: Level, boosted: boolean): WinReward {
-  const out: WinReward = { sparks: 0, chest: null, letter: null }
+  const out: WinReward = { sparks: 0, chest: null }
   if (s.level !== level.id || level.id > balance.campaignLevels) return out
   out.sparks = balance.sparksPerWin[level.difficulty] + (boosted ? 0 : balance.noBoosterBonus)
   s.sparks += out.sparks
@@ -44,10 +42,6 @@ export function winCampaign(s: SaveData, level: Level, boosted: boolean): WinRew
     out.chest = { sparks: balance.chestSparks, booster }
     s.sparks += out.chest.sparks
     grantBooster(s, booster)
-  }
-  if (meta.letters.some(letter => letter.afterLevel === level.id)) {
-    out.letter = level.id
-    s.letters.push(level.id)
   }
   return out
 }

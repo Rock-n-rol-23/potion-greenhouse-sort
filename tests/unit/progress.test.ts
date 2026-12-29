@@ -31,7 +31,7 @@ describe('Campaign rewards and shop', () => {
     expect(balance.sparksPerWin).toEqual({ tutorial: 1, easy: 1, medium: 1, hard: 2, superhard: 3 })
   })
 
-  it('awards 14 chests and 4 letters over 72 clears, including after a save is reloaded', () => {
+  it('awards 14 chests over 72 clears, without issuing letters on new or reloaded saves', () => {
     const s = newSave('en')
     let chests = 0
     for (let id = 1; id <= 72; id++) {
@@ -45,11 +45,11 @@ describe('Campaign rewards and shop', () => {
         expect(s.sparks).toBe(before.sparks + win.sparks + sparks)
       }
       const reloaded = chooseSave(s, null)!
-      expect(winCampaign(reloaded, level(id), true)).toEqual({ sparks: 0, chest: null, letter: null })
+      expect(winCampaign(reloaded, level(id), true)).toEqual({ sparks: 0, chest: null })
       expect(reloaded).toEqual(s)
     }
     expect(chests).toBe(14)
-    expect(s.letters).toEqual([8, 16, 24, 32])
+    expect(s.letters).toEqual([])
     expect(s.level).toBe(73)
     expect(winCampaign(s, level(73), false).sparks).toBe(0)
   })
@@ -192,6 +192,7 @@ describe('Saves', () => {
     expect(lightStar(s)).toBe(true)
     s.seen.push('hidden')
     s.settings.symbols = true
+    s.settings.autoSymbols = false
     useBooster(s, 'hint')
     saveLocal(s)
     expect(s.updatedAt).toBeGreaterThan(0)
@@ -222,7 +223,7 @@ describe('Saves', () => {
 
   it('migrates v0 and older v1 checkpoints', () => {
     const s = chooseSave({ version: 0, level: 9, seeds: 18 }, null)!
-    expect(s).toEqual({ ...newSave('en'), level: 9, sparks: 18, letters: [8] })
+    expect(s).toEqual({ ...newSave('en'), level: 9, sparks: 18 })
     expect(chooseSave(null, { ...s, seen: undefined })).toEqual(s)
   })
 

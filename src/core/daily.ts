@@ -55,19 +55,22 @@ export function endlessLevel(levels: Level[], id: number): Level {
 }
 
 function remix(base: Level, random: () => number, seed: number): Level {
+  // Campaign introductions must not change daily puzzles based on levels 12–16.
+  const { moon: _moon, ...template } = base
   const colors = [...new Set(base.flasks.flatMap(f => f.layers))]
   const palette = permute(colors, random)
   if (palette.every((c, i) => c === colors[i])) palette.push(palette.shift()!)
   const rename = (c: number) => palette[colors.indexOf(c)]
   const flasks = base.flasks.map(f => {
     const copy = { ...f, layers: f.layers.map(rename) }
+    delete copy.lunar
     if (f.hidden) copy.hidden = f.hidden.slice()
     if (f.curtain) copy.curtain = rename(f.curtain)
     if (f.fixedColor) copy.fixedColor = rename(f.fixedColor)
     return copy
   })
   return {
-    ...base, seed, handcrafted: false, mechanics: [...base.mechanics],
+    ...template, seed, handcrafted: false, mechanics: [...base.mechanics],
     flasks: flasks.some(f => f.frozen) ? flasks : permute(flasks, random),
   }
 }

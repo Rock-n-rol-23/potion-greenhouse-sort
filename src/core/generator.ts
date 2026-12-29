@@ -1,9 +1,11 @@
 import config from '../config/generation.json'
+import moons from '../config/moon.json'
 import designs from '../config/handcrafted.json'
+import { lunarClosed } from './moon'
 import { permute, rng } from './rng'
 import { complete, deadlock, pour } from './rules'
 import { solve } from './solver'
-import type { Difficulty, Flask, Level, Mechanic } from './state'
+import type { Difficulty, Flask, Level, Mechanic, Moon, Move } from './state'
 
 const { capacity, introduce } = config
 const mechanics = Object.keys(introduce) as Mechanic[]
@@ -20,16 +22,48 @@ export function rangeFor(id: number) {
   return range
 }
 
-export function earlyTrap(board: Flask[], depth = config.earlyDeadlockDepth): boolean {
-  if (deadlock(board)) return true
+export function earlyTrap(board: Flask[], depth = config.earlyDeadlockDepth, moon?: Moon, moves = 0): boolean {
+  if (deadlock(board, moon, moves)) return true
   if (!depth) return false
   for (let i = 0; i < board.length; i++) {
     for (let j = 0; j < board.length; j++) {
-      const next = pour(board, i, j)
-      if (next !== board && earlyTrap(next, depth - 1)) return true
+      const next = pour(board, i, j, moon, moves)
+      if (next !== board && earlyTrap(next, depth - 1, moon, moves + 1)) return true
     }
   }
   return false
+}
+
+/** The unmodified optimal path must actually need a vessel while it is closed. */
+export function changesRoute(flasks: Flask[], moon: Moon, path: Move[]): boolean {
+  return path.some(({ from, to }, turn) =>
+    lunarClosed(flasks[from], moon, turn) || lunarClosed(flasks[to], moon, turn))
+}
+
+/** Annotate the original, already-certified board. Never reroll its contents. */
+export function withMoon(level: Level): Level {
+  if (moons.fullLevels.includes(level.id)) return { ...level, moon: { mode: 'full', lunar: [] } }
+  if (!moons.cycleLevels.includes(level.id)) return level
+  const baseline = solve(level.flasks)
+  if (!baseline) throw Error('Unverified base puzzle ' + level.id)
+  const [min, max] = config.moves[level.difficulty]
+  for (const [index, flask] of level.flasks.entries()) {
+    if (!flask.layers.length || complete(flask)) continue
+    const moon: Moon = { mode: 'cycle', lunar: [index] }
+    const flasks = level.flasks.slice()
+    flasks[index] = { ...flask, lunar: true }
+    if (!changesRoute(flasks, moon, baseline) || earlyTrap(flasks, moons.phaseLength, moon)) continue
+    const path = solve(flasks, config.stateLimit, 'astar', moon)
+    if (!path || path.length < min || path.length > max) continue
+    // Leave the moon flask untouched through the two guided pours. Keep the
+    // original par for the daily template that shares these exact layers.
+    if (path.length !== baseline.length ||
+      path.slice(0, moons.phaseLength - 1).some(m => m.from === index || m.to === index)) continue
+    const shortest = solve(flasks, config.stateLimit, 'bfs', moon)
+    if (!shortest || shortest.length !== path.length) continue
+    return { ...level, flasks, moon, solutionLength: path.length, par: path.length + config.parAllowance }
+  }
+  throw Error('No viable moon flask on level ' + level.id)
 }
 
 function flask(layers: number[] = []): Flask {
@@ -139,11 +173,11 @@ export function generate(id: number): Level {
     // Independently certify the accepted candidate by breadth-first search.
     const shortest = solve(board, config.stateLimit, 'bfs')
     if (!shortest || shortest.length !== path.length) continue
-    return {
+    return withMoon({
       id, seed, difficulty, handcrafted: manual,
       mechanics: mechanics.filter(m => board.some(f => !!f[m])),
       flasks: board, solutionLength: path.length, par: path.length + config.parAllowance
-    }
+    })
   }
   throw Error('Could not verify level ' + id + ' (' + difficulty + ')')
 }

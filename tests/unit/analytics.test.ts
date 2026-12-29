@@ -82,6 +82,7 @@ it('counts campaign players once across restarts, reloads, duplicate files and j
   expect(latest.events[0].session_id).not.toEqual(early.events[0].session_id)
   expect(latest.funnel.players).toEqual({
     started_1: 1, completed_1: 1, completed_2: 1, completed_3: 1, reached_8: 1,
+    reached_12: 0, reached_16: 0, reached_20: 0,
   })
   const secondPlayer = { ...early, player_id: 'second-player' }
   const thirdPlayer = { ...structuredClone(latest), player_id: 'third-player' }
@@ -89,9 +90,11 @@ it('counts campaign players once across restarts, reloads, duplicate files and j
   const combined = summarizeFunnel([latest, early, secondPlayer, early, latest, thirdPlayer])
   expect(combined.players).toEqual({
     started_1: 3, completed_1: 3, completed_2: 2, completed_3: 2, reached_8: 1,
+    reached_12: 0, reached_16: 0, reached_20: 0,
   })
   expect(combined.percent_of_starters).toEqual({
     completed_1: 100, completed_2: 66.67, completed_3: 66.67, reached_8: 33.33,
+    reached_12: 0, reached_16: 0, reached_20: 0,
   })
   expect(combined.percent_reached_8_after_3).toBe(50)
 })
@@ -148,4 +151,68 @@ it('leaves CrazyGames account data and browser storage untouched when using the 
   expect(data.setItem).not.toHaveBeenCalled()
   expect(storage.size).toBe(0)
   expect(window.__pgsExportAnalytics()).toHaveLength(1)
+})
+
+it('extends an existing level-8 profile and recovers earlier campaign milestones without counting old wins as combo failures', () => {
+  const player_id = 'saved-id-1234'
+  storage.set(checkpoint, JSON.stringify({
+    player_id, milestones: { started_1: 1, completed_1: 2, completed_2: 3, completed_3: 4, reached_8: 5 },
+  }))
+  storage.set(key, JSON.stringify([
+    { ...context(), level: 12, event: 'level_start', player_id, timestamp: 6 },
+    { ...context(), level: 12, event: 'level_complete', player_id, timestamp: 7 },
+  ]))
+  const analytics = new Analytics('local', context)
+  analytics.track('level_start', { level: 16, mode: 'daily' })
+  analytics.track('level_start', { level: 16, mode: 'preview' })
+  analytics.track('level_start', { level: 20 })
+  const early = window.__pgsDownloadAnalytics()
+  expect(early.funnel.players).toMatchObject({ reached_12: 1, reached_16: 0, reached_20: 0 })
+  expect(early.funnel.constellations[12]).toBeUndefined()
+  analytics.track('level_start', { level: 16 })
+  analytics.track('level_start', { level: 20 })
+  for (let i = 0; i < 501; i++) analytics.track('invalid_move', { level: 20, reason: 'empty' })
+  new Analytics('local', context)
+  const latest = window.__pgsDownloadAnalytics()
+  expect(latest.milestones.reached_12).toBe(6)
+  expect(latest.funnel.percent_of_starters.reached_20).toBe(100)
+  expect(summarizeFunnel([latest, early, latest]).players).toMatchObject({ reached_12: 1, reached_16: 1, reached_20: 1 })
+})
+
+it('reports player attempts, closed flasks per 100 pours and combo rates without double counting exports', () => {
+  const game = new Analytics('local', () => ({ ...context(), level: 16 }))
+  game.track('level_start', { level: 12 })
+  game.track('constellation_complete', { level: 12, rewarded_spark: false })
+  game.track('level_complete', { level: 12 })
+  game.track('level_start')
+  game.move()
+  game.track('phase_blocked_move', { flask: 4 })
+  game.track('invalid_move', { reason: 'lunar_closed' })
+  game.track('constellation_broken')
+  game.track('level_restart', { reason: 'constellation' })
+  const early = window.__pgsDownloadAnalytics()
+  game.track('level_start')
+  game.move()
+  game.track('level_exit')
+  game.track('level_start')
+  game.move()
+  game.move()
+  game.track('level_complete')
+  const other = new Analytics('local', () => ({ ...context(), mode: 'daily', level: 16 }))
+  other.move()
+  other.track('level_complete')
+  other.track('phase_blocked_move', { flask: 4 })
+  const latest = window.__pgsDownloadAnalytics()
+  const funnel = summarizeFunnel([early, latest, latest, early])
+  expect(funnel.lesson_players).toEqual({
+    12: { started: 1, first_try: 1, restarted: 0, exited: 0 },
+    16: { started: 1, first_try: 0, restarted: 1, exited: 1 },
+  })
+  expect(funnel.lunar_moves_16_20).toEqual({ blocked: 1, pours: 4, blocked_per_100_pours: 25 })
+  expect(funnel.constellations).toEqual({
+    12: { wins: 1, combos: 1, percent_of_wins: 100 },
+    16: { wins: 1, combos: 0, percent_of_wins: 0 },
+  })
+  expect(funnel.players.started_1).toBe(0)
+  expect(window.__pgsExportAnalytics()).toEqual(latest.events)
 })

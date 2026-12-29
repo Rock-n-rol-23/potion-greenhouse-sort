@@ -166,6 +166,23 @@ export class AudioEngine {
     ;[0, 2, 3].forEach((degree, i) => note(bus, t + i * 0.037, scale[degree], 0.061, 0.95, 0.12))
   }
 
+  phase() {
+    const bus = this.bus
+    if (!bus) return
+    const t = bus.context.currentTime
+    note(bus, t, scale[1] * 2, 0.055, 0.81, 0.016)
+    note(bus, t, scale[1] * 4.01, 0.014, 0.4, 0.009)
+  }
+
+  constellation() {
+    const bus = this.bus
+    if (!bus) return
+    const t = bus.context.currentTime
+    ;[0, 2, 3].forEach((degree, i) => {
+      note(bus, t + i * 0.105, scale[degree] * 2, 0.061, 0.76, 0.025)
+    })
+  }
+
   win() {
     const bus = this.bus
     if (!bus) return

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import source from '../src/config/levels.json'
 import config from '../src/config/generation.json'
-import { difficultyFor, earlyTrap, rangeFor } from '../src/core/generator'
+import moons from '../src/config/moon.json'
+import { changesRoute, difficultyFor, earlyTrap, rangeFor } from '../src/core/generator'
 import { complete } from '../src/core/rules'
 import { canonical, solve } from '../src/core/solver'
 import type { Level, Mechanic } from '../src/core/state'
@@ -10,7 +11,7 @@ const levels = source.levels as Level[]
 const { introduce, seedBase, capacity, paletteSize } = config
 const seen = new Set<string>()
 function validate(level: Level, index: number) {
-  const { id, difficulty, seed, flasks, solutionLength, par } = level
+  const { id, difficulty, seed, flasks, solutionLength, par, moon } = level
   const check = (value: unknown, message: string) => assert(value, 'Level ' + id + ': ' + message)
   const within = (v: number, range: number[]) => Number.isInteger(v) && v >= range[0] && v <= range[1]
   const range = rangeFor(id)
@@ -29,6 +30,7 @@ function validate(level: Level, index: number) {
     check(!f.hidden || (f.hidden.length === f.layers.length && !f.hidden.at(-1)
       && f.hidden.every(value => typeof value === 'boolean')), 'hidden mask')
     check(f.frozen === undefined || typeof f.frozen === 'boolean', 'ice flag')
+    check(f.lunar === undefined || (f.lunar === true && f.layers.length > 0), 'lunar flag or empty moon flask')
     for (const color of f.layers) {
       check(within(color, [1, paletteSize]), 'palette')
       counts.set(color, (counts.get(color) ?? 0) + 1)
@@ -54,16 +56,38 @@ function validate(level: Level, index: number) {
     }
   }
   assert.deepEqual(level.mechanics, expected, 'Mechanic list for level ' + id)
+  const mode = moons.fullLevels.includes(id) ? 'full' : moons.cycleLevels.includes(id) ? 'cycle' : undefined
+  const marked = flasks.flatMap((f, i) => f.lunar ? [i] : [])
+  check(moon?.mode === mode && (!!mode || moon === undefined), 'moon schedule')
+  check(marked.length === (mode === 'cycle' ? 1 : 0), 'moon flask count')
+  if (moon) {
+    assert.deepEqual(moon.lunar, marked, 'Moon flask indices for level ' + id)
+    check(expected.includes('hidden'), 'full moon needs concealed layers')
+    if (id === moons.fullLevels[0] || id === moons.cycleLevels[0]) {
+      check(difficulty === 'easy' && solutionLength < previous.solutionLength &&
+        solutionLength < levels[index + 1].solutionLength, 'moon introduction should be easier than neighbours')
+    }
+    if (moon.mode === 'cycle') {
+      const original = solve(flasks.map(({ lunar: _lunar, ...f }) => f))
+      check(original && changesRoute(flasks, moon, original), 'new moon must block an optimal base route')
+    }
+    check(!earlyTrap(flasks, moons.phaseLength, moon), 'early moon deadlock')
+  }
   check(within(solutionLength, config.moves[difficulty]), 'target length')
   check(par === solutionLength + config.parAllowance, 'par')
   const key = canonical(flasks)
   check(!seen.has(key), 'duplicate puzzle')
   seen.add(key)
-  if (id <= config.earlyDeadlockCheckThrough) check(!earlyTrap(flasks), 'deadlock before turn three')
-  check(solve(flasks)?.length === solutionLength, 'unsolved or stale optimum')
+  if (!moon && id <= config.earlyDeadlockCheckThrough) check(!earlyTrap(flasks), 'deadlock before turn three')
+  const stats = { states: 0 }
+  const path = solve(flasks, config.stateLimit, undefined, moon, 0, stats)
+  if (moon) console.log('Level', id, moon.mode, stats.states, 'states, optimum', path?.length)
+  check(path?.length === solutionLength, 'unsolved or stale optimum')
 }
 
 assert.equal(source.version, 1)
+assert.deepEqual(moons.fullLevels, [12, 14])
+assert.deepEqual(moons.cycleLevels, [16])
 assert.equal(levels.length, config.levels)
 levels.forEach(validate)
 console.log('Validated', levels.length, 'levels: schema, unique boards, bands, waves, onsets, early traps and optima.')

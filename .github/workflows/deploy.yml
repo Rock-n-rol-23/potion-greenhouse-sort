@@ -1,7 +1,7 @@
 name: Lunovar
 on:
   push:
-    branches: [main, feature/greenhouse-mvp]
+    branches: [main, feature/greenhouse-mvp, feature/lunovar-moon-combos]
     paths-ignore: ['**/*.md']
   workflow_dispatch:
 permissions:
@@ -34,6 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         lang: [ru, en, pt-BR]
+        sizes: ['375,390', '844,1440']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -43,15 +44,17 @@ jobs:
       - run: npm ci
       - run: npm run matrix
         env:
+          PGS_SIZES: ${{ matrix.sizes }}
           PGS_LANG: ${{ matrix.lang }}
           REVIEW_IMAGES: ${{ contains(github.event.head_commit.message, '[screens]') }}
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Lunovar-matrix-${{ matrix.lang }}
+          name: Lunovar-matrix-${{ matrix.lang }}-${{ matrix.sizes }}
           path: artifacts/matrix
           if-no-files-found: error
   media:
+    if: github.ref != 'refs/heads/feature/lunovar-moon-combos'
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -98,14 +101,14 @@ jobs:
       - run: npm run validate && npm run test:solver && npm run bot
       - run: npm run build
       - name: Include current root site beside branch preview
-        if: github.ref != 'refs/heads/main'
+        if: github.ref == 'refs/heads/feature/greenhouse-mvp'
         uses: actions/checkout@v4
         with:
           ref: main
           path: published
           persist-credentials: false
       - name: Check the main build and preserve the original site at its URL
-        if: github.ref != 'refs/heads/main'
+        if: github.ref == 'refs/heads/feature/greenhouse-mvp'
         env:
           BASE_PATH: /potion-greenhouse-sort/
         run: |
@@ -118,6 +121,7 @@ jobs:
           mv dist ../dist
           test "$(git rev-parse HEAD)" = "$(git -C .. ls-remote origin refs/heads/main | cut -f1)"
       - uses: actions/upload-pages-artifact@v3
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/feature/greenhouse-mvp'
         with:
           path: dist
   deploy:

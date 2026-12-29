@@ -4,8 +4,10 @@ import {complete} from '../core/rules'
 import {layout,type Buttons} from './layout'
 import {drawGuide,guideHits,guidePlan} from './guide'
 import {guideBanner} from './guide-banner'
+import {drawRoute,sparkles,comboStatus} from './constellation'
+import {pointAtFlask} from './moon-view'
 import {clamp,glow,label,ink,oval,palette,path,rect,spark,star,tau,vertical,type Ctx} from './paint'
-import {skyRoute,skyStar,shelf} from './night-sky'
+import {skyRoute,shelf} from './night-sky'
 import {flask} from './flask-view'
 import motion from '../config/motion.json'
 
@@ -36,13 +38,6 @@ function boostIcon(c:Ctx,i:number,x:number,y:number){
     path(c,'M7 -8H19 M13 -14V-2',null,'#fff8d4',4)
   }
   c.restore()
-}
-function sparkles(c:Ctx,x:number,y:number,p:number){
-  if(p<=0||p>=1)return
-  for(let i=0;i<9;i++){
-    const a=i*tau/9+p*.7,r=(16+32*p)*(1+.26*Math.sin(i*4))
-    star(c,x+r*Math.cos(a),y+Math.sin(a)*r-p*19,Math.sin(p*Math.PI)*(3+i%5),i%3?'#ffdb69':'#fffce6')
-  }
 }
 function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   const center=w/2,r=Math.min(w,520)/2,y=h<590?28:36
@@ -79,18 +74,23 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
 export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   const {board:fs,colors,selected,pouring:p}=g
   if(!fs.length)return
-  const {stars,guideBottom,starScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length)
-  const symbols=g.save.settings.symbols||colors.length>=9
-  const age=t-g.victory
+  const extraStatus=!!g.level.moon||g.level.id===4&&!!g.comboTargets.length
+  const {stars,guideBottom,starScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length,extraStatus)
+  const symbols=g.showSymbols
+  const elapsed=clamp((t-g.phaseChangedAt)/motion.moonVeil)
+  const visibility=(phase:'new'|'full')=>(g.phase===phase?elapsed:0)+(g.previousPhase===phase?1-elapsed:0)
+  const moonLight=visibility('full'),moonLid=visibility('new')
   const tween=clamp((t-g.started)/motion.transition)
   c.save()
   if(tween<1){c.globalAlpha=.35+.65*tween;c.translate(0,(1-tween)**2*14)}
   const guide=g.guideMove
   const rise=motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3)
   const plan=guide?guidePlan(spots,guide,guideBottom,selected===guide.from?rise:0):undefined
-  if(guide&&plan){
-    guideBanner(c,g,w,h,btn,guideBottom,t<g.toastUntil?g.toast:undefined)
-    guideHits(btn,hits,guide,plan)
+  if(guide&&plan)guideHits(btn,hits,guide,plan)
+  if(guide&&plan&&(!g.moonLesson||g.hint)){
+    guideBanner(c,g,w,h,btn,guideBottom,t<g.toastUntil?g.toast:undefined,t)
+  }else if(g.level.moon||g.comboTargets.length){
+    comboStatus(c,g,w,h,t,guideBottom,btn)
   }else {
     // Use free space above the flasks. On short boards the message temporarily
     // replaces the constellation, keeping the necks and the tool rail visible.
@@ -107,14 +107,7 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     if(room||t>=g.toastUntil){
       // Each completed colour lights one point in this level's constellation.
       const nodes=skyRoute(c,stars,guideBottom,h,starScale)
-      for(let i=0;i<colors.length;i++){
-        const id=colors[i],elapsed=t-(g.litStars.get(id)??-Infinity)
-        const done=fs.some(f=>f.layers[0]===id&&complete(f))
-        const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
-        const {x,y,r}=nodes[i]
-        skyStar(c,x,y,r,palette[id],done,clamp(elapsed/motion.ignite),wave)
-        if(done)sparkles(c,x,y,elapsed/motion.ignite)
-      }
+      drawRoute(c,g,t,nodes,top,guideBottom)
     }
   }
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
@@ -133,9 +126,12 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     const vol=p?.to===i?f.layers.length+p.count*progress:undefined
     if(selected===i&&!guide)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
     flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift},symbols,{
-      angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
+      moonLight,moonLid,time:t,angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
       reveal:g.lastReveal===i&&reveal<1?reveal:undefined
     })
+    if(f.lunar&&g.moonLesson==='soon'&&!p&&!g.hint){
+      pointAtFlask(c,{...b,y:b.y-lift},w,t)
+    }
     if(complete(f))sparkles(c,b.x,b.y-b.h*.48,(completed-motion.cork)/motion.spark)
   }
   if(p){
@@ -152,7 +148,7 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
       rect(c,b.x-sw/2,dest-44,1.5,39,1,'#fff9d4ac')
       sparkles(c,b.x,dest,progress)
     }
-    flask(c,fs[p.from],{...a,x,y},symbols,{angle,volume:fs[p.from].layers.length-p.count*progress})
+    flask(c,fs[p.from],{...a,x,y},symbols,{moonLight,moonLid,time:t,angle,volume:fs[p.from].layers.length-p.count*progress})
   }else if(plan&&guide){
     const floor=tools[0].y===tools[1].y?tools[0].hit.y-tools[0].hit.h/2:h
     drawGuide(c,plan,spots,selected===guide.from,floor,t)

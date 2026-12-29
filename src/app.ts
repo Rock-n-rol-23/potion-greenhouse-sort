@@ -1,3 +1,5 @@
+import { phaseAt, phaseLength, lunarClosed, type MoonPhase } from './core/moon'
+import { awardConstellation, canAwardConstellation, comboProgress, comboTargets } from './core/constellation'
 import { supported } from './core/language'
 import type { PlatformAdapter } from './platform/adapter'
 import { type SaveData, saveLocal } from './core/save'
@@ -19,9 +21,11 @@ import { Practice } from './ui/practice'
 import type { Buttons } from './view/layout'
 
 export const levels = pack.levels as Level[]
-export type Screen = 'play'|'pause'|'home'|'observatory'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'languages'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
+export type Screen = 'play'|'pause'|'home'|'observatory'|'daily'|'streak'|'chest'|'learn'|'settings'|'languages'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
 type Pouring = Move & {start:number, next:Flask[], count:number, sound:boolean}
-type Snapshot = {board:Flask[],moves:number}
+type Snapshot = {board:Flask[],moves:number,completed:number[]}
+type MoonCard = 'moonFull'|'moonCycle'
+type MoonLesson = 'watch'|'full'|'soon'|'closed'
 export const boosters:Booster[] = ['undo','hint','extraFlask']
 const now=()=>performance.now()
 
@@ -41,7 +45,7 @@ export class Game {
   pouring?:Pouring
   hint?:Move
   practice=new Practice()
-  private advice?:{board:Flask[],move?:Move}
+  private advice?:{board:Flask[],moves:number,move?:Move}
   busyAd=false
   private queued=-1
   private history:Snapshot[]=[]
@@ -49,16 +53,27 @@ export class Game {
   extra=0
   used:Booster[]=[]
   combo=0
+  // Completed colours are immutable snapshots, independent of the visual ignition timer.
+  private completed:number[]=[]
+  comboTargets:number[]=[]
+  private order={count:0,broken:false}
+  private bannerUntil=0
+  comboChangedAt=-Infinity
+  comboAwarded=false
+  phaseChangedAt=-Infinity
+  previousPhase:MoonPhase='bright'
+  private ruleReview=false
+  private lessonActive=false
+  private lessonCredited=false
   lastReveal=-1
   revealedAt=-Infinity
   litStars=new Map<number,number>()
   victory=-Infinity
-  reward:WinReward={sparks:0,chest:null,letter:null}
+  reward:WinReward={sparks:0,chest:null}
   doubled=false
   chestBonus=false
-  learned:Mechanic='hidden'
+  learned:Mechanic|MoonCard='hidden'
   offer:Booster='undo'
-  letter=0
   zone=1
   portrait=-1
   litAt=-Infinity
@@ -114,21 +129,40 @@ export class Game {
   get inBonus(){return this.level.id>levels.length&&!this.daily}
   get canExtra(){return this.extra<balance.extraFlaskMaxPerLevel}
   get canUndo(){return this.history.length>0}
+  get showSymbols(){
+    const {symbols,autoSymbols}=this.save.settings
+    return symbols||(autoSymbols!==false&&this.colors.length>=9)
+  }
+  get comboCount(){return this.order.count}
+  get comboBroken(){return this.order.broken}
+  get comboComplete(){return this.comboTargets.length>0&&!this.comboBroken&&this.comboCount===this.comboTargets.length}
+  get comboBanner(){return now()<this.bannerUntil}
+  get phase(){
+    // Freeze the winning pour in its original phase, including the victory animation.
+    return phaseAt(this.level.moon,this.victory===-Infinity?this.moves:this.moves-1)
+  }
+  get moonLesson():MoonLesson|undefined{
+    if(!this.lessonActive)return
+    if(this.phase==='new')return 'closed'
+    if(this.phase==='full')return this.level.moon?.mode==='cycle'?'soon':'full'
+    return 'watch'
+  }
   get teaching(){
     return !this.daily&&this.level.id<=3&&!this.save.seen.includes('skipGuide')
   }
   // Boards are replaced on every transfer, undo, shuffle or extra flask.
   // Solve once for a position, never once per animation frame.
   private suggestedMove():Move|undefined{
-    if(this.advice?.board!==this.board){
-      this.advice={board:this.board,move:solve(this.board)?.[0]}
+    if(this.advice?.board!==this.board||this.advice.moves!==this.moves){
+      this.advice={board:this.board,moves:this.moves,move:solve(this.board,undefined,undefined,this.level.moon,this.moves)?.[0]}
     }
     // Both markers belong to the move, never to the highlighted flask.
     return this.advice.move
   }
   get guideMove():Move|undefined{
     if(this.screen!=='play'||this.pouring||this.pendingWin)return
-    return this.hint??(this.teaching?this.suggestedMove():undefined)
+    const moonGuide=this.moonLesson==='watch'&&(this.moves>0||this.level.moon?.mode==='cycle')
+    return this.hint??(this.teaching||moonGuide?this.suggestedMove():undefined)
   }
   get showStore(){return this.platform.id==='yandex'&&this.ads.demo}
   get kitClaimed(){return this.demoKit}
@@ -171,12 +205,25 @@ export class Game {
     this.level=level;this.daily=daily;this.board=level.flasks
     this.colors=this.colorList();this.history=[];this.litStars.clear()
     this.moves=this.extra=this.combo=0;this.used=[]
+    this.advice=undefined
+    this.comboTargets=daily||this.inBonus?[]:comboTargets(level)
+    this.completed=[];this.order={count:0,broken:false};this.comboAwarded=false
+    this.comboChangedAt=this.phaseChangedAt=-Infinity;this.previousPhase='bright'
+    this.ruleReview=this.lessonActive=this.lessonCredited=false;this.bannerUntil=0
     this.selected=this.queued=this.shake=-1;this.hint=this.pouring=undefined
     this.victory=this.revealedAt=-Infinity;this.doubled=this.chestBonus=false
     this.started=now();this.pendingWin=false;this.go('play')
     this.stats.track('level_start',{daily:!!daily})
     const first=level.mechanics.find(m=>gen.introduce[m]===level.id&&!this.save.seen.includes(m))
     if(first){this.learned=first;this.open('learn')}
+    if(!daily&&level.id===4&&!this.save.seen.includes('comboIntro')){
+      this.bannerUntil=now()+motion.comboBanner
+      this.save.seen.push('comboIntro');this.persist()
+    }
+    if(!daily&&level.moon&&(level.id===12||level.id===16)){
+      const card=level.moon.mode==='full'?'moonFull':'moonCycle'
+      if(!this.save.seen.includes(card)){this.learned=card;this.open('learn')}
+    }
     if(level.id===1)this.stats.track('ftue_step',{step:'first_flask'})
   }
   private markPlay(){this.acting=true;this.sync()}
@@ -189,13 +236,20 @@ export class Game {
     }
     this.markPlay()
     this.toastUntil=0
+    if(lunarClosed(this.board[i],this.level.moon,this.moves)){
+      this.shake=i;this.shakenAt=t
+      this.stats.track('invalid_move',{reason:'lunar_closed'})
+      this.stats.track('phase_blocked_move',{flask:i})
+      this.say('Лунная колба закрыта до Светлой луны','Moon flask closed until the bright moon','Frasco lunar fechado até a lua clara')
+      return
+    }
     if(this.selected===i){this.selected=-1;return}
     // Following marker 1 should always choose that flask, even if the
     // previously selected flask could pour into it in the reverse direction.
-    if(this.hint?.from===i)this.selected=-1
-    const from=this.selected,count=amount(this.board,from,i)
+    if((this.hint??(this.moonLesson?this.guideMove:undefined))?.from===i)this.selected=-1
+    const from=this.selected,count=amount(this.board,from,i,this.level.moon,this.moves)
     if(count){
-      this.pouring={start:t,from,to:i,count,next:pour(this.board,from,i),sound:false}
+      this.pouring={start:t,from,to:i,count,next:pour(this.board,from,i,this.level.moon,this.moves),sound:false}
       this.selected=-1;this.hint=undefined;return
     }
     const target=this.board[i]
@@ -230,36 +284,93 @@ export class Game {
     if(this.demoDone&&t>=this.adEnd)this.demoDone(true)
   }
   private finishPour(p:Pouring,t:number){
-    this.history.push({board:this.board,moves:this.moves})
+    const before=this.phase
+    this.history.push({board:this.board,moves:this.moves,completed:this.completed})
+    this.bannerUntil=this.toastUntil=0
     const revealed=this.board[p.from].hidden?.[p.next[p.from].layers.length-1]
     this.board=p.next;this.moves++;this.pouring=undefined
+    this.stats.move()
     if(revealed){this.lastReveal=p.from;this.revealedAt=t}
     const sealed=this.board[p.to]
     if(complete(sealed)){
       this.litStars.set(sealed.layers[0],t)
       this.audio.complete(Math.min(++this.combo,5))
-      this.audio.chime()
+      if(!this.recordColor(sealed.layers[0],t))this.audio.chime()
     } else this.combo=0
     const queued=this.queued;this.queued=-1
     if(won(this.board)){
       this.pendingWin=true;this.victory=t;this.sync();this.audio.win()
       if(this.inBonus){
         // Keep the completed campaign cursor separate from the repeatable series.
-        this.reward={sparks:0,chest:null,letter:null}
+        this.reward={sparks:0,chest:null}
         if(this.level.id===this.nextBonus&&this.level.id<Number.MAX_SAFE_INTEGER){
           this.save.endlessLevel=this.level.id+1
           this.reward.sparks=balance.sparksPerWin[this.level.difficulty]+(this.used.length?0:balance.noBoosterBonus)
           this.save.sparks+=this.reward.sparks
         }
-      }else this.reward=this.daily?{sparks:winDaily(this.save,this.daily),chest:null,letter:null}
+      }else this.reward=this.daily?{sparks:winDaily(this.save,this.daily),chest:null}
         :winCampaign(this.save,this.level,this.used.length>0)
+      if(this.comboComplete){
+        this.comboAwarded=awardConstellation(this.save,this.level.id)
+        this.stats.track('constellation_complete',{rewarded_spark:this.comboAwarded})
+      }
       this.persist()
       this.stats.track(this.daily?'daily_complete':'level_complete',{sparks:this.reward.sparks})
       if(this.level.id===1)this.stats.track('ftue_step',{step:'victory'})
-    }else if(deadlock(this.board)){
+      return
+    }
+    this.updateMoon(before,t,p,!!revealed)
+    if(deadlock(this.board,this.level.moon,this.moves)){
+      if(this.phase==='new')this.stats.track('phase_deadlock',{phase:this.phase})
       this.stats.track('level_fail_deadlock');this.go('deadlock')
       if(this.ads.canReward('deadlock',this.adKey))this.stats.track('rewarded_offer',{placement:'deadlock'})
     }else if(queued>=0)this.tapFlask(queued)
+  }
+  private recordColor(color:number,t:number){
+    if(!this.comboTargets.length)return false
+    const broken=this.comboBroken
+    this.completed=[...this.completed,color]
+    this.order=comboProgress(this.comboTargets,this.completed)
+    if(broken||!this.comboTargets.includes(color))return false
+    this.comboChangedAt=t
+    if(this.comboBroken){
+      this.stats.track('constellation_broken')
+      this.say('Порядок нарушен — отмени ход, чтобы исправить','Wrong order — undo a move to fix it','Ordem errada. Desfaça uma jogada para corrigir')
+    }else if(this.comboComplete){
+      this.audio.constellation()
+      if(canAwardConstellation(this.save,this.level.id)){
+        this.say('Созвездие собрано! +1','Constellation complete! +1','Constelação completa! +1')
+      }else this.say('Созвездие собрано!','Constellation complete!','Constelação completa!')
+      return true
+    }
+    return false
+  }
+  private updateMoon(before:MoonPhase,t:number,move?:Move,revealed=false){
+    const moon=this.level.moon
+    if(!moon)return
+    if(before!==this.phase){
+      this.previousPhase=before;this.phaseChangedAt=t
+      this.audio.phase()
+      this.stats.track('phase_change',{phase:this.phase,undo:!move})
+    }
+    if(!this.lessonActive||!move)return
+    // Let the player see the full/new moon banner during the first relevant turn.
+    const usedMoon=moon.lunar.includes(move.from)||moon.lunar.includes(move.to)
+    const finished=moon.mode==='full'?revealed||this.moves>=phaseLength:this.moves>phaseLength
+    if((usedMoon||finished)&&!this.lessonCredited){
+      this.lessonCredited=true
+      this.stats.track('moon_lesson_complete')
+    }
+    if(finished)this.lessonActive=false
+  }
+  private undo(){
+    const before=this.phase,wasBroken=this.comboBroken
+    const snapshot=this.history.pop()!
+    this.board=snapshot.board;this.moves=snapshot.moves;this.completed=snapshot.completed
+    this.order=comboProgress(this.comboTargets,this.completed)
+    this.toastUntil=this.bannerUntil=0;this.comboChangedAt=-Infinity
+    if(wasBroken&&!this.comboBroken)this.stats.track('constellation_fixed_by_undo')
+    this.updateMoon(before,now())
   }
   private clearSelection(){
     this.hint=undefined;this.selected=-1;this.litStars.clear();this.revealedAt=-Infinity;this.combo=0
@@ -301,7 +412,7 @@ export class Game {
       this.toastUntil=0
     }else this.clearSelection()
     if(key==='extraFlask')this.addExtra()
-    if(key==='undo'){const snapshot=this.history.pop()!; this.board=snapshot.board;this.moves=snapshot.moves}
+    if(key==='undo')this.undo()
     if(!training){
       this.used.push(key);this.persist();this.stats.track('booster_use',{booster:key})
     }
@@ -351,6 +462,24 @@ export class Game {
           this.stats.track('ftue_step',{step:'practice'})
         }
         break
+      case 'comboRule':
+        if(this.screen==='play'&&this.comboTargets.length){
+          this.toastUntil=0;this.bannerUntil=now()+motion.comboBanner
+        }
+        break
+      case 'moonRule':
+        if(this.screen==='play'&&this.level.moon){
+          this.learned=this.level.moon.mode==='full'?'moonFull':'moonCycle'
+          this.ruleReview=true
+          this.open('learn');this.stats.track('moon_rule_open')
+        }
+        break
+      case 'skipMoon':
+        if(this.screen==='play'&&this.lessonActive){
+          this.lessonActive=false
+          if(!this.lessonCredited)this.stats.track('moon_lesson_skip')
+        }
+        break
       case 'skipGuide':
         if(this.screen==='play'&&this.teaching){
           this.save.seen.push('skipGuide');this.persist()
@@ -360,7 +489,7 @@ export class Game {
         break
       case 'playHint':{
         const hint=this.hint
-        if(this.screen==='play'&&hint&&amount(this.board,hint.from,hint.to)){
+        if(this.screen==='play'&&hint&&amount(this.board,hint.from,hint.to,this.level.moon,this.moves)){
           if(this.selected!==hint.from)this.tapFlask(hint.from)
           this.tapFlask(hint.to)
         }
@@ -368,13 +497,18 @@ export class Game {
       }
       case 'pause':this.open('pause');break
       case 'close':case 'continue':
-        if(this.screen==='learn'){
+        if(this.screen==='learn'&&!this.ruleReview&&!this.save.seen.includes(this.learned)){
+          if(this.learned==='moonFull'||this.learned==='moonCycle')this.lessonActive=true
           this.save.seen.push(this.learned);this.persist()
           this.stats.track('ftue_step',{step:this.learned})
         }
-        this.back();break
-      case 'restart':this.stats.track('level_restart');this.start(this.level,this.daily);break
-      case 'home':this.go('home');break
+        this.ruleReview=false;this.back();break
+      case 'restart':
+        this.stats.track('level_restart',this.comboBroken?{reason:'constellation'}:{})
+        this.start(this.level,this.daily);break
+      case 'home':
+        if(this.screen==='pause')this.stats.track('level_exit')
+        this.go('home');break
       case 'settings':this.open('settings');break
       case 'endless':if(this.atEnd){this.markPlay();this.start(endlessLevel(levels,this.nextBonus))}break
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
@@ -399,7 +533,10 @@ export class Game {
         break
       case 'symbols':case 'sound':case 'music':{
         const s=this.save.settings
-        s[id]=!s[id]
+        if(id==='symbols'){
+          s.symbols=!this.showSymbols
+          s.autoSymbols=false
+        }else s[id]=!s[id]
         this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
       }
       case 'next':void this.next();break
@@ -421,13 +558,6 @@ export class Game {
       case 'streak':this.open('streak');break
       case 'daily':this.open('daily');break
       case 'challenge':if(canDaily(this.save)){const d=today();this.start(dailyLevel(levels,d),d)}break
-      case 'letter':
-        if(!this.save.letters.length)return
-        this.letter=this.save.letters.length-1;this.open('letter')
-        this.stats.track('letter_open',{afterLevel:this.save.letters[this.letter]});break
-      case 'page':
-        this.letter=(this.letter+1)%this.save.letters.length
-        this.stats.track('letter_open',{afterLevel:this.save.letters[this.letter]});break
       case 'chest':this.open('chest')
         if(this.ads.canReward('chest',this.adKey))this.stats.track('rewarded_offer',{placement:'chest'})
         break
@@ -438,7 +568,7 @@ export class Game {
       case 'rescue':
         if(this.canExtra)void this.rewarded('deadlock',()=>this.boost('extraFlask',true));break
       case 'shuffle':{
-        const mixed=shuffle(this.board)
+        const mixed=shuffle(this.board,undefined,this.level.moon,this.moves)
         if(mixed!==this.board){
           this.board=mixed;this.clearSelection();this.go('play')
         } else this.say('Не удалось перемешать. Попробуй отмену','Could not shuffle. Try Undo','Não deu para misturar. Tente desfazer')
@@ -456,7 +586,7 @@ export class Game {
     }
   }
   async autoSolve(){
-    const path=solve(this.board)
+    const path=solve(this.board,undefined,undefined,this.level.moon,this.moves)
     if(!path)return false
     for(const move of path){
       if(this.screen!=='play'||this.busy)return false
@@ -468,6 +598,9 @@ export class Game {
   state(){
     return {screen:this.screen,level:this.level.id,board:this.board,selected:this.selected,
       busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons,
+      phase:this.phase,moonLesson:this.moonLesson,comboTargets:this.comboTargets,comboCount:this.comboCount,
+      comboComplete:this.comboComplete,comboBroken:this.comboBroken,comboAwarded:this.comboAwarded,
+      comboBanner:this.comboBanner,showSymbols:this.showSymbols,
       hint:this.hint,guideMove:this.guideMove,teaching:this.teaching,toast:now()<this.toastUntil?this.toast:''}
   }
 }

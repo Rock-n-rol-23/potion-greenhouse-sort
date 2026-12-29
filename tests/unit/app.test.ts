@@ -54,7 +54,7 @@ function move(game: Game, { from, to }: Move) {
 }
 
 function finish(game: Game) {
-  const path = solve(game.board)
+  const path = solve(game.board, undefined, undefined, game.level.moon, game.moves)
   expect(path).toBeTruthy()
   for (const turn of path!) move(game, turn)
   expect(game.busy).toBe(true)
@@ -227,7 +227,7 @@ describe('Game campaign, daily and ads', () => {
         expect(g.level.id).toBe(4)
       }
     }
-    expect(cards).toEqual([8, 18, 32, 46])
+    expect(cards).toEqual([8, 12, 16, 18, 32, 46])
     expect(chests).toEqual(Array.from({ length: 14 }, (_, i) => 5 * (i + 1)))
     expect(g.screen).toBe('home')
     expect(g.atEnd).toBe(true)
@@ -249,6 +249,7 @@ describe('Game campaign, daily and ads', () => {
     g.act('endless')
     for(let n=73;n<=82;n++){
       expect(g.level.id).toBe(n)
+      expect(g.comboTargets).toHaveLength(0)
       finish(g)
       expect(g.moves).toBe(g.level.solutionLength)
       expect(g.reward.sparks).toBeGreaterThan(0)
@@ -295,6 +296,7 @@ describe('Game campaign, daily and ads', () => {
     g.act('daily')
     g.act('challenge')
     expect(g.daily).toBe(today())
+    expect(g.comboTargets).toHaveLength(0)
     finish(g)
     expect(g.save.sparks).toBe(balance.dailySparks)
     g.act('double')
@@ -544,5 +546,55 @@ describe('Language picker, clean home and campaign log', () => {
     expect(events.filter(e=>e.event==='level_start').at(-1)).toMatchObject({mode:'campaign',level:8})
     expect(Object.keys(JSON.parse(localStorage.getItem('lunovar_funnel_v1')!).milestones))
       .toEqual(['started_1','completed_1','completed_2','completed_3','reached_8'])
+  })
+})
+
+describe('Optional campaign objectives and potion accessibility', () => {
+  it('repairs a broken order on undo, still lets the player win out of order', () => {
+    const g = enter(4)
+    expect(g.comboTargets).toEqual([4,6])
+    expect(g.comboBanner).toBe(true)
+    g.act('restart')
+    expect(g.comboBanner).toBe(false)
+    move(g, {from:0,to:3})
+    move(g, {from:2,to:0})
+    expect(g.comboBroken).toBe(true)
+    g.act('undo')
+    expect(g.comboBroken).toBe(false)
+    expect(g.comboCount).toBe(0)
+    move(g, {from:2,to:0})
+    move(g, {from:1,to:2})
+    move(g, {from:1,to:3})
+    step(g, motion.victory)
+    expect(g.screen).toBe('win')
+    expect(g.comboBroken).toBe(true)
+    expect(g.comboAwarded).toBe(false)
+    expect(g.save.sparks).toBe(g.reward.sparks)
+  })
+
+  it('credits one constellation spark separately and doubles the base reward only', async () => {
+    const g = enter(4,true)
+    finish(g)
+    expect(g.comboAwarded).toBe(true)
+    expect(g.save.sparks).toBe(g.reward.sparks + 1)
+    g.act('double')
+    await completeAd(g)
+    expect(loadLocal()).toMatchObject({sparks:2*g.reward.sparks + 1,constellationLevels:[4],constellationToday:1})
+  })
+
+  it('allows an explicit opt-out on a large board and persists it across launches', () => {
+    const g = enter(60)
+    expect(g.showSymbols).toBe(true)
+    g.act('pause')
+    g.act('settings')
+    g.act('symbols')
+    const fresh = new Game(new Local(),loadLocal()!)
+    fresh.act('play')
+    expect(fresh.showSymbols).toBe(false)
+    expect(fresh.board).toEqual(g.board)
+    fresh.act('pause')
+    fresh.act('settings')
+    fresh.act('symbols')
+    expect(fresh.showSymbols).toBe(true)
   })
 })

@@ -1,12 +1,13 @@
 import config from '../config/generation.json'
 import { neighbours } from './mechanics'
+import { phaseIndex } from './moon'
 import { permute } from './rng'
 import { canSelect, complete, pour, won } from './rules'
-import type { Flask, Move } from './state'
+import type { Flask, Moon, Move } from './state'
 
 // Three UTF-16 units per flask, with fixed widths so sorted keys are unambiguous.
 // Ice makes positions significant only for itself and its immediate neighbours.
-export function canonical(board: Flask[]): string {
+export function canonical(board: Flask[], moon?: Moon, moves = 0): string {
   let pinned = 0
   for (let i = 0; i < board.length; i++) {
     if (board[i].frozen) {
@@ -24,10 +25,14 @@ export function canonical(board: Flask[]): string {
     const position = (pinned & (1 << i)) ? i + 1 : 0
     parts.push(String.fromCharCode(
       (position << 12) | (f.capacity << 9) | (+!!f.frozen << 8) | ((f.curtain || 0) << 4) | (f.fixedColor || 0),
-      value >>> 10, value & 1023
+      // The high ten layer bits leave room for an immutable vessel marker.
+      (value >>> 10) | (f.lunar ? 1024 : 0), value & 1023
     ))
   }
-  return parts.sort().join('')
+  const key = parts.sort().join('')
+  // The introductory full moon is visual only. In a cycle even a return
+  // to a previous arrangement can be useful if the next move is different.
+  return moon?.mode === 'cycle' ? key + '|' + phaseIndex(moon, moves) : key
 }
 
 /**
@@ -50,7 +55,8 @@ function estimate(board: Flask[], colors: number): number {
 
 type Node = { board: Flask[]; path: Move[]; key: string }
 export function solve(
-  start: Flask[], limit = config.stateLimit, mode: 'bfs' | 'astar' = start.length < 7 ? 'bfs' : 'astar'
+  start: Flask[], limit = config.stateLimit, mode: 'bfs' | 'astar' = start.length < 7 ? 'bfs' : 'astar',
+  moon?: Moon, moves = 0, stats?: { states: number }
 ): Move[] | null {
   const volumes = new Map<number, number>()
   for (const f of start) for (const c of f.layers) volumes.set(c, (volumes.get(c) ?? 0) + 1)
@@ -60,8 +66,9 @@ export function solve(
 
   // Buckets are exact integer f-scores. With h=0 these are BFS frontiers.
   const buckets: Node[][] = []
-  const key = canonical(start)
+  const key = canonical(start, moon, moves)
   const best = new Map([[key, 0]])
+  if (stats) stats.states = 1
   let priority = h(start)
   buckets[priority] = [{ board: start, path: [], key }]
   while (priority < buckets.length) {
@@ -71,15 +78,17 @@ export function solve(
     if (path.length !== best.get(node.key)) continue
     if (won(board)) return path
     const cost = path.length + 1
+    const turn = moves + path.length
     for (let from = 0; from < board.length; from++) {
-      if (!canSelect(board[from])) continue
+      if (!canSelect(board[from], moon, turn)) continue
       for (let to = 0; to < board.length; to++) {
-        const next = pour(board, from, to)
+        const next = pour(board, from, to, moon, turn)
         if (next === board) continue
-        const nextKey = canonical(next)
+        const nextKey = canonical(next, moon, turn + 1)
         if ((best.get(nextKey) ?? Infinity) <= cost) continue
         if (best.size >= limit) return null
         best.set(nextKey, cost)
+        if (stats) stats.states = best.size
         const score = cost + h(next)
         const bucket = buckets[score] ??= []
         bucket.push({ board: next, path: path.concat({ from, to }), key: nextKey })
@@ -105,7 +114,7 @@ function regroup(board: Flask[], random: () => number): Flask[] {
   return next
 }
 
-export function shuffle(board: Flask[], random = Math.random): Flask[] {
+export function shuffle(board: Flask[], random = Math.random, moon?: Moon, moves = 0): Flask[] {
   const pool = board.flatMap(f => complete(f) || f.fixedColor ? [] : f.layers)
   const seen = new Set([canonical(board)])
   for (let attempt = 0; attempt < config.maxShuffleAttempts; attempt++) {
@@ -125,7 +134,7 @@ export function shuffle(board: Flask[], random = Math.random): Flask[] {
     const key = canonical(next)
     if (seen.has(key)) continue
     seen.add(key)
-    if (solve(next, config.candidateBudget)) return next
+    if (solve(next, config.candidateBudget, undefined, moon, moves)) return next
   }
   return board
 }

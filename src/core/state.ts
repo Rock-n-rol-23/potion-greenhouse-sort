@@ -1,6 +1,7 @@
 export type Difficulty = 'tutorial' | 'easy' | 'medium' | 'hard' | 'superhard'
 export type Mechanic = 'hidden' | 'curtain' | 'frozen' | 'fixedColor'
 export type Move = { from: number; to: number }
+export type Moon = { mode: 'full' | 'cycle'; lunar: number[] }
 
 export type Flask = {
   capacity: number
@@ -9,6 +10,7 @@ export type Flask = {
   curtain?: number
   frozen?: boolean
   fixedColor?: number
+  lunar?: boolean
 }
 
 export type Level = {
@@ -20,6 +22,7 @@ export type Level = {
   flasks: Flask[]
   solutionLength: number
   par: number
+  moon?: Moon
 }
 
 /** Row membership is part of the puzzle when ice is present. */

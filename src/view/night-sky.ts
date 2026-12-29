@@ -18,8 +18,7 @@ export function shelf(c:Ctx,x:number,y:number,w:number,mini=false){
 }
 
 // Keep the route clear of the header and of the first playable row.
-export function skyRoute(c:Ctx,xs:number[],bottom:number,h:number,scale:number){
-  const ceiling=h<590?59:74
+export function skyRoute(c:Ctx,xs:number[],bottom:number,h:number,scale:number,ceiling=h<590?59:74){
   const gap=Math.max(18,bottom-ceiling)
   const r=Math.min(19,11+scale*8,gap*.35,xs.length>1?(xs[1]-xs[0])*.36:20)
   const nodes=xs.map((x,i)=>({

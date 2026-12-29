@@ -39,6 +39,8 @@ export class Scene{
   private paintUntil=0
   private overlayUntil=0
   private showingNotice=false
+  private lastField=0
+  private lastBanner=false
   private lastScreen=''
   private lastBoard:Game['board']=[]
   private lastUI=0
@@ -92,25 +94,30 @@ export class Scene{
     this.invalidate()
   }
   private frame(){
+    if(document.hidden)return
     this.resize()
     const {g,width:w,h}=this,t=performance.now()
     g.tick(t)
     const modal=g.screen!=='play'
     const notice=!modal&&t<g.toastUntil
-    const changed=notice!==this.showingNotice||this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
+    const changed=g.comboBanner!==this.lastBanner||notice!==this.showingNotice||this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
     if(changed||this.dirty){this.paintUntil=t+motion.ignite+60;this.overlayUntil=t+motion.fly+80}
     this.lights.tick(t,this.w,h)
     // The home screen and its submenus sit directly over the night sky.
     // The field texture includes the HUD and the boosters, even in landscape.
     this.field.visible=!g.onHome
-    if(this.field.visible&&(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.guideMove)))){
+    // Limit idle shimmer and clock pulses. Full rate is reserved for gestures,
+    // guides and transitions, with no extra textures or full-screen filters.
+    const animate=!modal&&(g.busy||g.guideMove||t-this.lastField>=80)
+    if(this.field.visible&&(this.dirty||changed||t<this.paintUntil||g.pouring||animate)){
+      this.lastField=t
       const c=this.field.ctx
       c.clearRect(0,0,w,h)
       this.view={};board(c,g,w,h,t,this.view);this.field.refresh()
     }
     this.shadow.visible=modal
     this.shadow.alpha=g.onHome ? .54 : 1
-    this.showingNotice=notice
+    this.showingNotice=notice;this.lastBanner=g.comboBanner
     this.ui.visible=modal
     const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.litUntil||
       (this.ui.visible&&t-this.lastUI>33)

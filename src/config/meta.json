@@ -27,12 +27,6 @@
     { "id": "owl", "unlockStep": 12, "nameRu": "Сова", "nameEn": "Owl", "namePt": "Coruja", "lineRu": "У созвездия выросли уши!", "lineEn": "That constellation has ears!", "linePt": "A constelação ganhou orelhas!" },
     { "id": "fox", "unlockStep": 16, "nameRu": "Лисёнок", "nameEn": "Fox cub", "namePt": "Raposinha", "lineRu": "Спасибо! Теперь я вижу путь домой.", "lineEn": "Thanks! Now I can see my way home.", "linePt": "Valeu! Já sei como voltar pra casa." }
   ],
-  "letters": [
-    { "afterLevel": 8, "textRu": "Сегодня в телескоп я увидел, как погасла звезда. А через миг кто-то постучал в дверь обсерватории.", "textEn": "Tonight I saw a star go dark through my telescope. A moment later, someone knocked on the observatory door.", "textPt": "Olhei pelo telescópio e vi uma estrela se apagar. Logo depois, alguém bateu à porta do observatório." },
-    { "afterLevel": 16, "textRu": "На пороге сидел лисёнок. Он принёс пустую колбу, а сам всё поглядывал на небо.", "textEn": "A fox cub sat on the doorstep. He brought an empty flask and kept looking up at the sky.", "textPt": "Era uma raposinha com um frasco vazio. Ela estava sentada na soleira, de olho no céu." },
-    { "afterLevel": 24, "textRu": "Я капнул в колбу твоё зелье. На стекле проступило созвездие с острыми ушами. Одна звезда в нём не горит.", "textEn": "One drop of your potion revealed a constellation on the glass. It has pointy ears and one dark star.", "textPt": "Pinguei uma gota da sua poção no frasco. Surgiu no vidro uma constelação de orelhas pontudas. Faltava uma estrela." },
-    { "afterLevel": 32, "textRu": "Лисёнок чихнул, и из колбы вылетела искра. Звезда снова сияет! А на стекле остался крошечный отпечаток лапы.", "textEn": "The cub sneezed. A spark shot out of the flask and the star lit up again! A tiny paw print remains on the glass.", "textPt": "A raposinha espirrou e uma faísca saltou do frasco. A estrela voltou a brilhar! No vidro ficou uma patinha marcada." }
-  ],
   "streakRewards": [
     { "sparks": 1, "booster": null },
     { "sparks": 0, "booster": "undo" },

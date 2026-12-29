@@ -1,8 +1,9 @@
 import type {Game} from '../app'
+import {moonClock} from './moon-view'
 import type {Buttons} from './layout'
 import {type Ctx,ink,label,oval,rect,star,vertical} from './paint'
 
-export function guideBanner(c:Ctx,g:Game,w:number,h:number,btn:Buttons,guideBottom:number,feedback?:string){
+export function guideBanner(c:Ctx,g:Game,w:number,h:number,btn:Buttons,guideBottom:number,feedback?:string,t=0){
   const move=g.guideMove
   if(!move)return
   const tr=(ru:string,en:string,pt:string)=>g.tr(ru,en,pt)
@@ -19,11 +20,17 @@ export function guideBanner(c:Ctx,g:Game,w:number,h:number,btn:Buttons,guideBott
   const action=ready?tr('Перелей в колбу','Pour into flask','Despeje no frasco'):tr('Нажми на колбу','Tap flask','Toque no frasco')
   const rail=h<520&&w>=480
   const desktop=w>=550&&h>=590
-  const width=Math.min(w-(rail?108:20),desktop?540:512)
-  const left=(w-(rail?88:0)-width)/2,top=h<590?59:73
+  const space=Math.min(w-(rail?108:20),desktop?540:512)
+  const width=space-(g.level.moon?68:0)
+  const left=(w-(rail?88:0)-space)/2,top=h<590?59:73
   const height=Math.min(desktop?124:100,Math.max(32,guideBottom+2-top))
   const mid=top+height/2+Math.max(0,guideBottom-top-height)*.4
   const y=mid-height/2
+  if(g.level.moon){
+    const box={x:left+width+38,y:mid,w:60,h:Math.min(height,44)}
+    moonClock(c,g,box,t)
+    btn.moonRule={...box,h:Math.max(40,box.h)}
+  }
   const stacked=height>=78,compact=height<48
   const bw=desktop?144:manual?Math.min(width*.36,126):Math.min(width*.32,110)
   const bx=left+width-bw/2-(desktop?14:7),bh=Math.min(height-10,desktop?46:40)

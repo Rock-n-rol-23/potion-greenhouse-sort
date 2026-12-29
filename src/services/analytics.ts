@@ -1,13 +1,16 @@
 import type { PlatformId } from '../platform/adapter'
 import type { Language } from '../core/language'
-import { advance, readProfile, summarizeFunnel, type FunnelProfile } from './funnel'
+import { advance, readProfile, recordLevel, summarizeFunnel, type FunnelProfile } from './funnel'
 
 export type EventName =
   | 'session_start' | 'level_start' | 'level_complete' | 'level_fail_deadlock'
   | 'level_restart' | 'booster_use' | 'rewarded_offer' | 'rewarded_complete'
-  | 'interstitial_shown' | 'meta_step' | 'familiar_unlock' | 'letter_open'
+  | 'interstitial_shown' | 'meta_step' | 'familiar_unlock'
   | 'daily_complete' | 'streak_claim' | 'ftue_step' | 'settings_change'
   | 'tutorial_skip' | 'hint_used' | 'invalid_move' | 'language'
+  | 'phase_change' | 'phase_blocked_move' | 'moon_rule_open' | 'moon_lesson_complete'
+  | 'moon_lesson_skip' | 'phase_deadlock' | 'constellation_complete'
+  | 'constellation_broken' | 'constellation_fixed_by_undo' | 'level_exit'
 
 interface Context {
   level: number
@@ -98,8 +101,11 @@ class LocalBuffer implements AnalyticsSink {
     const previous = this.events.at(-1)?.player_id
     this.profile = saved ?? readProfile({ player_id: previous, milestones: {} })
       ?? { player_id: randomId(), milestones: {} }
-    if (!saved) {
+    // Backfill newly introduced milestones from tagged campaign entries when
+    // upgrading. Do not count pre-feature wins against the new combo rate.
+    if (!saved?.level_stats) {
       for (const entry of this.events) advance(this.profile, entry)
+      this.profile.level_stats = {}
       this.write(funnelKey, this.profile)
     }
 
@@ -120,11 +126,16 @@ class LocalBuffer implements AnalyticsSink {
     try { this.storage?.setItem(key, JSON.stringify(value)) } catch { /* Keep the in-memory copy. */ }
   }
 
+  move(level: number) {
+    if (recordLevel(this.profile, level, 'pour')) this.write(funnelKey, this.profile)
+  }
+
   send(event: GameEvent) {
     // These IDs live exclusively in the local journal. An optional host
     // analytics sink never sees them.
     const entry = { ...event, player_id: this.profile.player_id, session_id: this.session }
-    if (advance(this.profile, entry)) this.write(funnelKey, this.profile)
+    const recorded = entry.mode === 'campaign' && recordLevel(this.profile, entry.level, entry.event)
+    if (advance(this.profile, entry) || recorded) this.write(funnelKey, this.profile)
     this.events.push(entry)
     if (this.events.length > capacity) this.events.shift()
     this.write(eventKey, this.events)
@@ -133,9 +144,11 @@ class LocalBuffer implements AnalyticsSink {
 
 export class Analytics {
   private readonly sinks: AnalyticsSink[]
+  private readonly local: LocalBuffer
 
   constructor(private platform: PlatformId, private context: () => Context) {
-    this.sinks = [new LocalBuffer(platform)]
+    this.local = new LocalBuffer(platform)
+    this.sinks = [this.local]
     if (!import.meta.env.VITE_PLATFORM && new URLSearchParams(window.location.search).get('debug') === '1') {
       this.sinks.push({ send: event => console.debug('[pgs]', event) })
     }
@@ -146,6 +159,11 @@ export class Analytics {
         Number.isSafeInteger(id) && id > 0) {
       this.sinks.push({ send: event => window.ym?.(id, 'reachGoal', event.event, event) })
     }
+  }
+
+  move() {
+    const { level, mode } = this.context()
+    if (mode === 'campaign' && level >= 16 && level <= 20) this.local.move(level)
   }
 
   track(event: EventName, extra: Record<string, unknown> = {}) {

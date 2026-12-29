@@ -73,7 +73,7 @@ try{
       if(name==='yandex'||name==='crazygames-full'){
         // The ad provider rejects the request. A player must still be able
         // to advance, and no bonus can be granted for a failed impression.
-        await page.mouse.click(460,222)
+        await page.mouse.click(460,205)
         await page.waitForFunction(()=>window.calls.includes('unavailable'),null,{timeout:4000})
         if(name==='yandex')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v2')).sparks),3)
       }

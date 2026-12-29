@@ -113,3 +113,15 @@ it.each([SAVE_KEY,PREVIOUS_KEY,'pgs_save_v1'])('normalizes pt in %s without rese
   vi.stubGlobal('localStorage',{getItem:(k:string)=>key===k?raw:null})
   expect(loadLocal()).toMatchObject({level:28,sparks:17,meta:9,settings:{lang:'pt-BR',languageChosen:true}})
 })
+
+it('keeps legacy letter numbers without tying a local or cloud checkpoint to the retired content',()=>{
+  const {v1,store}=profileStorage()
+  for(const letters of [[8,16,24,32,999],[8,'old',null],undefined,null,{invalid:true},'bad']){
+    const raw={...v1,letters}
+    const expected={...v1,letters:Array.isArray(letters)?letters.filter(Number.isInteger):[]}
+    expect(chooseSave(null,raw)).toEqual(expected)
+    store.set(SAVE_KEY,JSON.stringify(raw))
+    expect(loadLocal()).toEqual(expected)
+    expect(store.has(SAVE_KEY+'_corrupt')).toBe(false)
+  }
+})

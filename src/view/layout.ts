@@ -3,7 +3,7 @@ import {clamp} from './paint'
 
 export type Bounds = { x:number, y:number,w:number,h:number }
 export type Buttons = Record<string,Bounds>
-export function layout(w:number,h:number,n:number,count:number){
+export function layout(w:number,h:number,n:number,count:number,extraStatus=false){
   const sizes=rows(n), cols=sizes[0], triple=sizes.length===3
   const tight=h<590, head=tight?53:68
   // A short iframe has room beside the puzzle for the tools. Preserve row
@@ -23,7 +23,10 @@ export function layout(w:number,h:number,n:number,count:number){
   // All three lessons, even with both extra flasks, fit in a single row.
   // Reserve two lines for landscape, three on narrower phones. The field
   // must stay still throughout the pour, when the tutorial temporarily hides.
-  const minStatus=sizes.length===1?(rail?74:94):40
+  // Keep the lunar clock and stars in place while the lesson appears and
+  // disappears. Short landscape boards need a second, compact line below them.
+  const lunarStrip=rail&&extraStatus?Math.min(100,h*.29):0
+  const minStatus=Math.max(lunarStrip,sizes.length===1?(rail?74:94):40)
   const statusH=tight?Math.max(minStatus,Math.min(h*.15,86)):clamp(h*.18,105,triple?105:158)
   const guideBottom=head+statusH-11, spacing=Math.min(73,(width-30)/count)
   const stars=Array.from({length:count},(_,i)=>w/2+spacing*(i-(count-1)/2))

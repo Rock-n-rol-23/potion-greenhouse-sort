@@ -3,7 +3,7 @@ export type Paint = string | CanvasGradient
 export const ink = '#1B2430'
 export const cream = '#FFF4DC'
 export const gold = '#FFD45A'
-export const palette = ['#000000','#E53935','#1E6FE0','#43A047','#F6C51A','#FB8C00','#8E44D0','#F06292','#1FB6C9','#8D5A3B','#A4D65E','#F1F1F1','#2C3E70']
+export const palette = ['#000000','#E53935','#1E6FE0','#43A047','#F6C51A','#FB8C00','#8E44D0','#F06292','#1FB6C9','#D6249F','#A4D65E','#F1F1F1','#2C3E70']
 export const tau = 2*Math.PI
 export const clamp = (v:number, min=0,max=1)=>Math.max(min,Math.min(max,v))
 export function mix(hex:string,amount:number){

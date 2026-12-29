@@ -152,9 +152,12 @@ function prompt(c:Ctx,active:Bounds,spots:Bounds[],floor:number,t:number){
   oval(c,x,y,r,r,null,'rgba(39,19,40,'+(.7*(1-phase))+')',5)
   oval(c,x,y,r,r,null,'rgba(255,246,164,'+(1-phase)+')',3)
   if(!glove)return
-  c.save()
-  c.translate(x,y+5*(1-Math.cos(tau*phase)))
-  c.scale(scale,scale);c.rotate(-.15)
+  pointingHand(c,x,y+5*(1-Math.cos(tau*phase)),scale)
+}
+
+export function pointingHand(c:Ctx,x:number,y:number,scale:number,angle=-.15){
+  c.save();c.translate(x,y)
+  c.scale(scale,scale);c.rotate(angle)
   path(c,'M-7 27V3C-7 -5 3 -6 4 2L5 18C7 13 15 14 16 19C20 15 26 19 26 23C31 19 36 24 35 29L33 43L26 55H3Q-2 49 -8 45L-21 32C-26 24 -18 19 -13 23Z',vertical(c,5,48,'#fffdf1','#ffedd0','#eca979'),'#392539',2.8)
   path(c,'M4 17L4 24M16 19L16 25 M26 23L25 28 M-7 26L-5 31',null,'#bb735b',1.8)
   rect(c,0,51,31,11,4,vertical(c,51,12,'#93f5dc','#388678'),ink,2.5)

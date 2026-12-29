@@ -10,12 +10,15 @@ export interface SaveData {
   boosters: typeof balance.startBoosters
   meta: number
   familiars: string[]
-  letters: number[]
+  letters: number[] // Legacy metadata only. Never used to validate or grant progress.
   streak: number
   lastVisitDate: string
   dailyDoneDate: string
+  constellationLevels?: number[]
+  constellationDate?: string
+  constellationToday?: number
   seen: string[]
-  settings: { lang: Language, languageChosen?: boolean, music: boolean, sound: boolean, symbols: boolean }
+  settings: { lang: Language, languageChosen?: boolean, music: boolean, sound: boolean, symbols: boolean, autoSymbols?: boolean }
   updatedAt: number
 }
 
@@ -55,12 +58,13 @@ function decode(input: unknown): SaveData | null {
   if (data.endlessLevel !== undefined && (!count(data.endlessLevel)
       || data.level !== balance.campaignLevels+1 || data.endlessLevel < data.level)) return null
 
+  const letters = Array.isArray(data.letters) ? data.letters.filter(count) : []
   // A v0 checkpoint contained only the campaign cursor and the original balance.
   if (data.version === 0) {
     const s = newSave(supported(data.settings?.lang) ?? 'en')
     s.level = data.level
     s.sparks = data.sparks
-    s.letters = meta.letters.filter(l => l.afterLevel < s.level).map(l => l.afterLevel)
+    s.letters = letters
     if (count(data.updatedAt)) s.updatedAt = data.updatedAt
     return s
   }
@@ -74,11 +78,23 @@ function decode(input: unknown): SaveData | null {
     || ![settings.music, settings.sound, settings.symbols].every(b => typeof b === 'boolean')
     || !Array.isArray(seen) || !seen.every(v => typeof v === 'string')
     || !Array.isArray(data.familiars) || !data.familiars.every(id => meta.familiars.some(f => f.id === id))
-    || !Array.isArray(data.letters) || !data.letters.every(n => meta.letters.some(l => l.afterLevel === n))
   ) return null
+  // The optional reward ledger is independent of the campaign cursor. Keep
+  // valid claims even if another part of this extension is malformed.
+  const ledger: Pick<SaveData, 'constellationLevels' | 'constellationDate' | 'constellationToday'> = {}
+  if (Array.isArray(data.constellationLevels)) {
+    ledger.constellationLevels = [...new Set(data.constellationLevels.filter(
+      id => count(id) && id >= 4 && id <= balance.campaignLevels
+    ))]
+  }
+  if (validDate(data.constellationDate) && count(data.constellationToday)) {
+    ledger.constellationDate = data.constellationDate
+    ledger.constellationToday = data.constellationToday
+  }
   return {
+    ...ledger,
     version: 2, level: data.level, ...(data.endlessLevel ? {endlessLevel:data.endlessLevel} : {}), sparks: data.sparks, boosters: { ...boosters },
-    meta: data.meta, familiars: data.familiars.slice(), letters: data.letters.slice(),
+    meta: data.meta, familiars: data.familiars.slice(), letters,
     streak: data.streak, lastVisitDate: data.lastVisitDate, dailyDoneDate: data.dailyDoneDate,
     seen: seen.slice(), settings: { ...settings, lang }, updatedAt: data.updatedAt,
   }

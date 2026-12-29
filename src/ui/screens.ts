@@ -4,6 +4,7 @@ import {meta} from '../core/meta'
 import {canDaily} from '../core/daily'
 import {observatory} from '../view/observatory'
 import {familiar} from '../view/familiars'
+import {moonIcon} from '../view/moon-view'
 import {flask} from '../view/flask-view'
 import {type Ctx,clamp,glow,label,oval,path,rect,spark,star,tau,vertical} from '../view/paint'
 import type {Buttons} from '../view/layout'
@@ -29,7 +30,6 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
     :canDaily(s)?tr('Награда за победу','Win reward','Recompensa')+'  +'+priceLabel(balance.dailySparks)
     :tr('Выполнено. Новое зелье завтра','Complete. Come back tomorrow','Concluída! Volte amanhã')
   const streak=tr('День ','Day ','Dia ')+(day+1)+' / 7'
-  const letterTitle=tr('Письмо астронома','Astronomer’s letter','Carta do astrônomo')
   const coinText=priceLabel(s.sparks)
   const adLabel=tr('Реклама','Watch ad','Ver anúncio')
   const adTone=g.platform.id==='crazygames'?'blue':'gold'
@@ -46,8 +46,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'home':{
-      const hasLetters=s.letters.length>0
-      const last=485+(hasLetters?58:0)
+      const last=543
       const p=panel(tr('Луновар','Lunovar','Lunovar'),last+53+(g.showStore?58:0),263)
       observatory(c,0,152,294,135,s.meta,s.meta>=8?2:1,t)
       spark(c,-113,245,.88)
@@ -65,9 +64,8 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       const dx=dailyOpen?0:13
       p.text(daily,409,17,dark,232,800,dx)
       p.text(dailyText,431,14,teal,dailyOpen?265:223,700,dx)
-      p.button('streak',streak,485,'paper',-73,134)
-      if(hasLetters)p.button('letter',tr('Письма','Letters','Cartas')+'  '+s.letters.length,485,'paper',73,134)
-      p.button('settings',settings,last,'paper',hasLetters?0:73,hasLetters?280:134)
+      p.button('streak',streak,485,'paper')
+      p.button('settings',settings,last,'paper')
       if(g.showStore)p.button('store',tr('Витрина · Демо','Store · Demo','Loja · Demo'),last+58,'blue')
       p.end();break
     }
@@ -96,13 +94,12 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       for(let i=0;i<items.length;i++){
         if(i===1)p.right()
         const [id,text]=items[i],y=173+60*i
-        const automatic=id==='symbols'&&g.colors.length>=9
-        const on=automatic||a[id]
+        const on=id==='symbols'?g.showSymbols:a[id]
         p.text(text,y,16,dark,155,700,-57)
-        p.button(id,automatic?tr('Авто','Auto','Auto'):on?tr('Вкл','On','Sim'):tr('Выкл','Off','Não'),y,automatic?'muted':on?'green':'paper',87,102,44)
-        if(!automatic)p.hit(id,0,y,282,50)
+        p.button(id,on?tr('Вкл','On','Sim'):tr('Выкл','Off','Não'),y,on?'green':'paper',87,102,44)
+        p.hit(id,0,y,282,50)
       }
-      p.text(tr('При 9 цветах и больше значки видны всегда','Symbols stay on for 9 or more colours','Com 9 ou mais cores, os símbolos ficam ativos'),333,14,teal,298,600)
+      p.text(tr('Значки помогают различать похожие цвета','Symbols help tell similar colours apart','Símbolos ajudam a distinguir cores parecidas'),333,14,teal,298,600)
       if(g.canExportEvents)p.button('exportEvents',tr('Скачать журнал','Download log','Baixar registro'),371,'paper')
       p.button('close',back,371+extra,'blue')
       p.end();break
@@ -159,30 +156,29 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'win':{
-      const canDouble=g.canDouble(),extra=g.reward.chest||g.reward.letter
-      const height=418+(canDouble?58:0)+(extra?58:0)
-      const p=panel(g.daily?tr('Зелье готово!','Brew complete!','Poção pronta!'):g.atEnd&&!g.inBonus?tr('Все уровни пройдены!','Campaign complete!','Fim da campanha!'):tr('Зелье готово!','Potion complete!','Poção pronta!'),height,285)
+      const canDouble=g.canDouble(),bonus=g.comboTargets.length?34:0
+      const height=364+bonus+(canDouble?58:0)+(g.reward.chest?58:0)
+      const p=panel(g.daily?tr('Зелье готово!','Brew complete!','Poção pronta!'):g.atEnd&&!g.inBonus?tr('Все уровни пройдены!','Campaign complete!','Fim da campanha!'):tr('Зелье готово!','Potion complete!','Poção pronta!'),height,285+bonus)
       moonMedal(c,0,133,1,t)
       const reward=g.reward.sparks*(g.doubled?2:1)
       if(reward)p.sparks(reward,206,1.15)
       else p.text(tr('Уровень пройден','Level complete','Nível concluído'),206,19,teal)
+      if(bonus)constellationResult(p,g)
       if(cost){
         const left=cost-s.sparks
         const progress=left<=0?tr('Можно зажечь звезду!','Ready to light a star!','Você já pode acender uma estrela!')
           :tr('До новой звезды ещё '+priceLabel(left),priceLabel(left)+' to the next star',priceLabel(left)+' para a próxima estrela')
-        p.text(progress,243,17,teal,286)
-        p.progress(266,s.sparks,cost)
-      }else p.text(tr('Все 16 звёзд зажжены!','All 16 stars are shining!','As 16 estrelas estão brilhando!'),251,17,teal)
+        p.text(progress,243+bonus,17,teal,286)
+        p.progress(266+bonus,s.sparks,cost)
+      }else p.text(tr('Все 16 звёзд зажжены!','All 16 stars are shining!','As 16 estrelas estão brilhando!'),251+bonus,17,teal)
       const origin={x:p.x,y:p.y+206*p.scale}
       p.right()
-      let y=309
-      if(extra){
-        p.button(g.reward.chest?'chest':'letter',g.reward.chest?tr('Открыть сундук','Open chest','Abrir baú'):letterTitle,y,'gold')
-        y+=58
+      let y=311+bonus
+      p.button('next',tr('Дальше','Next','Próximo'),y,plainTone)
+      if(g.reward.chest){
+        y+=58;p.button('chest',tr('Открыть сундук','Open chest','Abrir baú'),y,'gold')
       }
-      p.button('observatory',cost&&s.sparks>=cost?tr('В обсерваторию','Visit observatory','Ir ao observatório'):skyTitle,y,'blue')
-      y+=58;p.button('next',g.daily||(g.atEnd&&!g.inBonus)?home:tr('Дальше','Next','Próximo'),y,plainTone)
-      if(canDouble){y+=58;p.button('double',adLabel+'  ·  +'+priceLabel(g.reward.sparks),y,adTone)}
+      if(canDouble){y+=58;p.button('double',adLabel+'  ×2  ·  +'+priceLabel(g.reward.sparks),y,adTone)}
       p.end()
       if(elapsed<motion.fly){
         const dest=w/2-Math.min(w,520)/2+32
@@ -194,14 +190,39 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       break
     }
     case 'learn':{
+      const kind=g.learned
+      if(kind==='moonFull'||kind==='moonCycle'){
+        const cycle=kind==='moonCycle'
+        const title=cycle?tr('Новолуние','New moon','Lua nova'):tr('Фазы луны','Moon phases','Fases da lua')
+        const body=cycle?tr('В новолуние колбы со значком полумесяца закрыты. Дождись светлой луны.',
+          'During the new moon, flasks marked with a crescent are closed. Wait for the bright moon.',
+          'Na lua nova, os frascos com o símbolo de lua crescente ficam fechados. Espere a lua clara.')
+          :tr('Луна меняется каждые 3 хода. В полнолуние видно скрытые слои.',
+            'The moon changes every 3 moves. At full moon, hidden layers become visible.',
+            'A lua muda a cada 3 jogadas. Na lua cheia, as camadas ocultas ficam visíveis.')
+        const p=panel(title,382,200)
+        rect(c,-136,81,272,106,24,vertical(c,81,106,'#181944','#454688','#272041'),'#d69644',2)
+        for(let i=0;i<13;i++)star(c,(i*61)%235-117,94+i*37%79,i%3?1.8:3,'#ffeab2')
+        for(const side of [-1,1]){
+          const x=side*46
+          path(c,'M'+(x-4)+' 129l6 5 -6 5',null,'#e3bf88',2)
+        }
+        moonIcon(c,-87,134,24,'bright')
+        moonIcon(c,0,134,32,'full')
+        moonIcon(c,87,134,24,cycle?'new':'bright')
+        p.right()
+        p.paragraph(body,258,16,282)
+        p.button('close',ok,334)
+        p.end();break
+      }
       const [title,body]={
         hidden:[tr('Скрытый слой','Hidden layer','Camada oculta'),tr('Перелей верхнее зелье, чтобы узнать цвет под ним.','Pour off the top layer to reveal the colour underneath.','Despeje a camada de cima para ver a cor de baixo.')],
         curtain:[tr('Волшебная штора','Magic curtain','Cortina mágica'),tr('Собери полную колбу цвета значка, чтобы открыть штору.','Complete a flask matching the seal to open this curtain.','Encha um frasco com a cor do símbolo para abrir a cortina.')],
         frozen:[tr('Ледяная колба','Frozen flask','Frasco congelado'),tr('Собери соседнюю колбу слева или справа, чтобы растопить лёд.','Complete the flask to the left or right to melt the ice.','Complete o frasco à esquerda ou à direita para derreter o gelo.')],
         fixedColor:[tr('Цветная печать','Colour seal','Selo de cor'),tr('В эту колбу можно наливать только зелье цвета печати.','Only potion matching the seal can enter this flask.','Este frasco só aceita poções da cor do selo.')]
-      }[g.learned]
+      }[kind]
       const p=panel(title,385,231)
-      const f=g.board.find(f=>g.learned==='hidden'?f.hidden?.some(Boolean):!!f[g.learned])
+      const f=g.board.find(f=>kind==='hidden'?f.hidden?.some(Boolean):!!f[kind])
       oval(c,0,159,73,78,'#274b54','#dfac58',3)
       if(f)flask(c,f,{x:0,y:158,w:42,h:132},false)
       p.right()
@@ -210,12 +231,19 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'deadlock':{
-      const p=panel(tr('Нет ходов','No moves left','Sem jogadas'),340)
-      p.button('undo',boost('undo'),114,g.canUndo?'green':'muted')
+      const offset=g.phase==='new'?70:0
+      const p=panel(tr('Нет ходов','No moves left','Sem jogadas'),340+offset,offset?150:0)
+      if(offset){
+        p.paragraph(tr('Лунные колбы откроются в Светлую луну — попробуй отмену',
+          'Moon flasks reopen at the bright moon — try Undo',
+          'Os frascos lunares reabrem na lua clara. Tente desfazer'),109,15)
+        p.right()
+      }
+      p.button('undo',boost('undo'),114+offset,g.canUndo?'green':'muted')
       const ad=g.ads.canReward('deadlock',g.adKey)
-      p.button('shuffle',tr('Перемешать','Shuffle','Embaralhar'),172,'blue')
-      p.button('restart',restart,230,plainTone)
-      p.button(ad?'rescue':'extraFlask',(ad?adLabel+'  ·  ':'')+tr('+1 колба','+1 flask','+1 frasco'),288,g.canExtra?adTone:'muted')
+      p.button('shuffle',tr('Перемешать','Shuffle','Embaralhar'),172+offset,'blue')
+      p.button('restart',restart,230+offset,plainTone)
+      p.button(ad?'rescue':'extraFlask',(ad?adLabel+'  ·  ':'')+tr('+1 колба','+1 flask','+1 frasco'),288+offset,g.canExtra?adTone:'muted')
       p.end();break
     }
     case 'shop':{
@@ -259,17 +287,6 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       if(bonus)p.button('bonus',adLabel+'  ·  '+boost(chest.booster)+' +1',326,adTone)
       p.end();break
     }
-    case 'letter':{
-      const l=meta.letters.find(l=>l.afterLevel===s.letters[g.letter])!
-      const p=panel(letterTitle,380,245)
-      p.text((g.letter+1)+' / '+s.letters.length,100,15,teal)
-      p.paragraph(tr(l.textRu,l.textEn,l.textPt),191,16,264)
-      p.right()
-      moonMedal(c,0,273,.42,t)
-      if(s.letters.length>1){p.button('page',tr('Другое','Next letter','Outra carta'),331,'gold',73,134);p.button('close',back,331,'green',-73,134)}
-      else p.button('close',back,331)
-      p.end();break
-    }
     case 'ad':{
       const p=panel(tr('Демо-реклама','Demo ad','Anúncio de teste'),246)
       const remaining=Math.max(0,g.adEnd-t)
@@ -291,6 +308,25 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
     rect(c,cx-tw/2,cy-18,tw,36,18,'#211944','#fbce75',1.5)
     label(c,g.toast,cx,cy,16,'#fff4dc',tw-16,700)
   }
+}
+
+function constellationResult(p:Panel,g:Game){
+  const c=p.c,y=242,done=g.comboComplete
+  const text=g.comboAwarded?g.tr('Созвездие: +1','Constellation: +1','Constelação: +1')
+    :done?g.tr('Созвездие собрано','Constellation complete','Constelação completa')
+    :g.tr('Созвездие не собрано','Constellation not completed','Constelação não completada')
+  rect(c,-140,y-15,280,30,15,done?'#352865':'#e8dbcb',done?'#ecb851':'#c5b3a9',1.3)
+  if(done){
+    for(let i=0;i<3;i++)star(c,-118+i*17,y,i===1?10:7,'#ffda62')
+  }else{
+    const n=g.comboTargets.length
+    for(let i=0;i<n;i++){
+      const x=-101+(i-(n-1)/2)*18
+      oval(c,x,y,8,8,'#75667b')
+      p.text(String(i+1),y,11,'#ffffff',13,800,x)
+    }
+  }
+  p.text(text,y,15,done?'#fff3c8':'#605764',195,800,29)
 }
 
 function lock(c:Ctx,x:number,y:number){
