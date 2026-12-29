@@ -16,6 +16,7 @@ try {
   }
   browser = await chromium.launch({ channel: process.env.PGS_CHANNEL, args: ['--enable-unsafe-swiftshader'] })
   for (const [width, height] of [[375, 667], [1440, 900]]) {
+    if(process.env.PGS_WIDTH && Number(process.env.PGS_WIDTH)!==width)continue
     const viewport = { width, height }
     console.log('Checking', viewport)
     await scenario(url, viewport, null, campaign)
@@ -24,6 +25,10 @@ try {
     }
     await scenario(url, viewport, 57, noMoves)
     await scenario(url, viewport, 10, menus)
+    if (width===375) {
+      await scenario(url,{width:640,height:360},10,menus)
+      await scenario(url,{width:320,height:480},null,language)
+    }
   }
 } finally {
   await browser?.close()
@@ -42,6 +47,7 @@ async function scenario(base, viewport, level, run) {
   const url = new URL(base)
   url.searchParams.set('debug', '1')
   url.searchParams.set('demo', '1')
+  if (!mobile) url.searchParams.set('lang', 'en')
   if (level) url.searchParams.set('level', String(level))
   else url.searchParams.delete('level')
   page.on('pageerror', error => errors.push(error.stack || String(error)))
@@ -252,4 +258,20 @@ async function menus({ first, click, until, shot, page }) {
   await click('daily')
   await until('daily')
   await shot('daily')
+}
+
+async function language({page,first,click,shot,until}){
+  assert.equal(first.save.settings.lang,'ru')
+  await click('lang')
+  await page.waitForFunction(()=>document.documentElement.lang==='en')
+  assert.equal(await page.title(),'Lunovar')
+  await page.reload()
+  assert.equal((await until('play')).save.settings.lang,'en')
+  await shot('english-reload')
+  await click('pause')
+  await until('pause')
+  await click('lang')
+  await page.waitForFunction(()=>document.documentElement.lang==='ru')
+  assert.equal(await page.title(),'Луновар')
+  await shot('russian-pause')
 }

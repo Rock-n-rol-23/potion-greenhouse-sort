@@ -1,39 +1,105 @@
-name: Greenhouse
+name: Lunovar
 on:
   push:
     branches: [main, feature/greenhouse-mvp]
+    paths-ignore: ['**/*.md']
   workflow_dispatch:
 permissions:
   contents: read
+env:
+  PGS_CHANNEL: chrome
 jobs:
-  build:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        width: [375, 1440]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run build && npm run e2e
+        env:
+          PGS_WIDTH: ${{ matrix.width }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots-${{ matrix.width }}
+          path: artifacts/screens
+  media:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
+        with: {node-version: 22, cache: npm}
       - run: npm ci
-      - run: npm run typecheck
-      - run: npm test
-      - run: npm run validate && npm run test:solver && npm run bot
-      - run: npm run build
-      - run: npm run e2e
-        env:
-          PGS_CHANNEL: chrome
+      - run: which ffmpeg || (sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends ffmpeg)
+      - run: npm run media
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lunovar-media
+          path: artifacts/media
+          if-no-files-found: error
+  portals:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run build:portals
+      - run: npm run test:portals
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: screenshots
-          path: artifacts/screens
+          name: portal-screenshots
+          path: artifacts/portals
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Lunovar-kits
+          path: artifacts/kits
+          if-no-files-found: error
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: 22, cache: npm}
+      - run: npm ci
+      - run: npm run typecheck && npm test
+      - run: npm run validate && npm run test:solver && npm run bot
+      - run: npm run build
+      - name: Include current root site beside branch preview
+        if: github.ref != 'refs/heads/main'
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          path: published
+          persist-credentials: false
+      - name: Check the main build and preserve the original site at its URL
+        if: github.ref != 'refs/heads/main'
+        env:
+          BASE_PATH: /potion-greenhouse-sort/
+        run: |
+          cd published
+          npm ci
+          npm run typecheck && npm test && npm run validate && npm run test:solver && npm run bot
+          npm run build
+          test ! -e dist/lunovar
+          mv ../dist dist/lunovar
+          mv dist ../dist
+          test "$(git rev-parse HEAD)" = "$(git -C .. ls-remote origin refs/heads/main | cut -f1)"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
   deploy:
-    needs: build
-    # Explicit opt-in for this MVP preview. Routine branch pushes are test-only.
+    needs: [build, browser, portals]
     if: github.ref == 'refs/heads/main' || (github.ref == 'refs/heads/feature/greenhouse-mvp' && contains(github.event.head_commit.message, '[preview]'))
     concurrency:
       group: pages

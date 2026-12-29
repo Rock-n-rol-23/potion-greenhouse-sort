@@ -13,11 +13,12 @@ export interface SaveData {
   lastVisitDate: string
   dailyDoneDate: string
   seen: string[]
-  settings: { lang: 'ru' | 'en', music: boolean, sound: boolean, symbols: boolean }
+  settings: { lang: 'ru' | 'en', languageChosen?: boolean, music: boolean, sound: boolean, symbols: boolean }
   updatedAt: number
 }
 
-export const SAVE_KEY = 'pgs_save_v1'
+export const SAVE_KEY = 'lunovar_save_v1'
+const LEGACY_KEY = 'pgs_save_v1'
 
 export function newSave(lang: 'ru' | 'en'): SaveData {
   return {
@@ -84,7 +85,18 @@ export function chooseSave(local: unknown, cloud: unknown): SaveData | null {
 export function loadLocal(): SaveData | null {
   try {
     const raw = localStorage.getItem(SAVE_KEY)
-    if (raw === null) return null
+    if (raw === null) {
+      // The original branch used a step count. The other public build stored
+      // a count per area. Import once without ever writing its key.
+      const old = JSON.parse(localStorage.getItem(LEGACY_KEY) ?? 'null')
+      if (old?.version === 1 && Array.isArray(old.meta) && old.meta.length === 2
+          && old.meta.every((n:unknown) => count(n) && n <= 8) && old.settings) {
+        const {lang,music,sound,symbols} = old.settings
+        return decode({...old, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
+          settings:{lang:lang ?? 'ru',languageChosen:lang==='ru'||lang==='en',music,sound,symbols}})
+      }
+      return decode(old)
+    }
     let value: unknown
     try { value = JSON.parse(raw) } catch { /* back up malformed input too */ }
     const save = decode(value)

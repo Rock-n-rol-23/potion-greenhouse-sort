@@ -66,7 +66,7 @@ function arrow(c:Ctx,a:Bounds,b:Bounds,t:number){
 }
 function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   const center=w/2,r=Math.min(w,520)/2,y=h<590?28:36
-  const a=center-r+53,b=center+r-36
+  const a=center-r+(w<355?45:53),b=center+r-(w<355?28:34)
   const rim=vertical(c,y-21,42,'#ffe8a2','#cb7540','#ffdc7f')
   rect(c,a-40,y-18,80,38,19,'#132e37',ink,6)
   rect(c,a-40,y-18,80,38,19,vertical(c,y-18,36,'#27404a','#102531'),rim,2.2)
@@ -74,12 +74,12 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   label(c,String(g.save.seeds),a+11,y,20,'#fff3c1',40)
   buttons.garden={x:a,y,w:80,h:44}
   const title=g.daily?g.tr('Зелье дня','Daily brew'):g.tr('Уровень ','Level ')+g.level.id
-  const max=Math.min(195,w-196)
+  const max=Math.min(195,w-(w<355?211:244))
   const tx=Math.min(max,title.length*14)
   label(c,title,center,y-1,w<420?23:27,'#fff3c2',max,900,'#132431')
   for(const side of [-1,1]){
     const x=center+side*(tx/2+12)
-    if(w>355||side===1)star(c,x,y-2,6,'#ffd96a')
+    if(w>389)star(c,x,y-2,6,'#ffd96a')
   }
   const tough=g.level.difficulty==='hard'||g.level.difficulty==='superhard'
   if(tough&&!g.daily){
@@ -90,18 +90,22 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   }
   coin(c,b,y,22,['#497176','#19404a','#112d37'])
   for(const dx of [-5,5])rect(c,b+dx-2.6,y-8,5.2,16,1.8,'#ffe9a7')
-  buttons.pause={x:b,y,w:50,h:50}
+  buttons.pause={x:b,y,w:46,h:46}
+  const lx=b-48
+  coin(c,lx,y,19,['#625495','#392c68','#171630'])
+  label(c,g.tr('EN','RU'),lx,y,14,'#ffedbd',26,900)
+  buttons.lang={x:lx,y,w:44,h:44}
 }
 export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   const {board:fs,colors,selected,pouring:p}=g
   if(!fs.length)return
-  const {plants,potY,potScale,spots,shelves,gap,pitch}=layout(w,h,fs.length,colors.length)
+  const {width,plants,potY,potScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length)
   const symbols=g.save.settings.symbols||colors.length>=9
   const age=t-g.victory
   const tween=clamp((t-g.started)/motion.transition)
   c.save()
   if(tween<1){c.globalAlpha=.35+.65*tween;c.translate(0,(1-tween)**2*14)}
-  shelf(c,w/2,potY,Math.min(w-14,Math.max(104,plants.at(-1)!-plants[0]+90)),true)
+  shelf(c,w/2,potY,Math.min(width-14,Math.max(104,plants.at(-1)!-plants[0]+90)),true)
   for(let i=0;i<colors.length;i++){
     const id=colors[i],elapsed=t-(g.blooms.get(id)??-Infinity)
     const done=fs.some(f=>f.layers[0]===id&&complete(f))
@@ -109,12 +113,12 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     plant(c,plants[i],potY-1,potScale,palette[id],done?clamp(elapsed/(motion.stem+motion.bloom)):0,wave)
     sparkles(c,plants[i],potY-64*potScale,elapsed/(motion.stem+motion.bloom))
   }
-  for(const s of shelves)shelf(c,s.x,s.y,s.w,shelves.length===3)
+  for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
   const passed=p?t-p.start:0
   const progress=clamp((passed-motion.approach)/(motion.pour-motion.approach-motion.return))
   for(let i=0;i<spots.length;i++){
     const b=spots[i],f=fs[i]
-    btn['flask'+i]={...b,w:Math.max(44,Math.min(82,gap-2)),h:Math.max(44,Math.min(pitch,b.h+20))}
+    btn['flask'+i]=hits[i]
     oval(c,b.x,b.y+b.h*.5-1,b.w*.6,4,'#1c122c6b')
     if(p?.from===i)continue
     const lift=i===selected?motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3):0
@@ -157,15 +161,14 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   }
   c.restore()
   header(c,g,w,h,btn)
-  const y=h-(h<590?46:61)
   const labels=[g.tr('Отмена','Undo'),g.tr('Подсказка','Hint'),g.tr('Колба','Flask')]
   const tones=[['#48babd','#157681','#114055'],['#ffbd56','#e48338','#953831'],['#93d961','#41985f','#165850']]
   for(let i=0;i<3;i++){
-    const x=w/2+(i-1)*Math.min(114,w*.273),id=boosters[i]
+    const {x,y,hit}=tools[i],id=boosters[i]
     coin(c,x,y,29,tones[i]);boostIcon(c,i,x,y)
     oval(c,x+21,y-20,11,11,'#ffeab0','#492933',2)
     label(c,String(g.save.boosters[id]||'+'),x+21,y-19,14,'#322531',17,900)
-    label(c,labels[i],x,y+43,14,'#ffecc5',90,700,'#0c202a')
-    btn[id]={x,y,w:64,h:65}
+    if(showLabels)label(c,labels[i],x,y+43,14,'#ffecc5',90,700,'#0c202a')
+    btn[id]=hit
   }
 }

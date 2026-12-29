@@ -32,20 +32,6 @@ function backdrop(c: Ctx, moon: boolean) {
     path(c, 'M0 0 L9 19 L5 18 L13 34 L7 32 L16 45 H-17 L-8 33 L-14 34 L-5 17 L-10 19Z', moon ? '#203559' : '#2d6864')
     c.restore()
   }
-  // Glass panels and a pair of brass arches frame the two rooms.
-  for (const side of both) {
-    c.save()
-    c.translate(150, 0)
-    c.scale(side, 1)
-    for (const d of ['M31 -4 Q45 8 45 34 V88', 'M90 -4 Q111 12 111 44 V90', 'M0 36 H150 M0 67 H150']) {
-      path(c, d, null, '#1638459e', 2.8)
-      path(c, d, null, '#daab748a', 1)
-    }
-    path(c, 'M96 -4 Q137 12 137 53 V98', null, ink, 7)
-    path(c, 'M96 -4 Q137 12 137 53 V98', null, '#965437', 4)
-    path(c, 'M94 -4 Q135 12 135 53 V98', null, '#efcb87', 1)
-    c.restore()
-  }
   rect(c, 0, 76, 300, 7, 0, vertical(c, 76, 7, '#e5b575', '#492739'), '#133b44', 1.4)
   const terrace = moon ? ['#617298', '#26385a'] : ['#bd8c66', '#68423d']
   rect(c, 0, 83, 300, 52, 0, vertical(c, 83, 52, ...terrace))

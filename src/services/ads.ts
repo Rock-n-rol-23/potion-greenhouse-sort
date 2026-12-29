@@ -24,7 +24,8 @@ function scope(placement: Placement, key: string | number) {
 }
 
 export class Ads {
-  readonly demo = new URLSearchParams(globalThis.location?.search).get('demo') === '1'
+  readonly demo = !import.meta.env.VITE_PLATFORM &&
+    new URLSearchParams(globalThis.location?.search).get('demo') === '1'
   private readonly sessionStart = performance.now()
   private readonly counts = new Map<string, number>()
   private busy = false
@@ -65,8 +66,14 @@ export class Ads {
 
   // Called exclusively from Continue on a campaign victory.
   async interstitial(level: number) {
+    if (!this.available || this.busy) return false
+    // Poki alone decides whether an opportunity is due. Level 3 leads to the menu.
+    if (this.platform.id === 'poki' && !this.demo) return level !== 3 && this.request(false)
+    if (this.platform.id === 'crazygames' && !this.demo &&
+      (this.counts.has(scope('deadlock', level)) || this.counts.has(scope('win', level)) ||
+       this.counts.has(scope('chest', level)))) return false
     const now = performance.now()
-    if (!this.available || this.busy || level < config.interstitialMinLevel ||
+    if (level < config.interstitialMinLevel ||
       now - this.sessionStart < config.interstitialMinSessionSec * 1000 ||
       this.playingMs() - this.lastInterstitial < config.interstitialCooldownSec * 1000 ||
       now - this.lastReward < config.interstitialAfterRewardedSec * 1000) return false

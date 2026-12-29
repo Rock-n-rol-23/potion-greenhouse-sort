@@ -103,14 +103,15 @@ export class Game {
   private colorList(){return [...new Set(this.board.flatMap(f=>f.layers))].sort((a,b)=>a-b)}
   persist(){
     if(this.preview)return
-    saveLocal(this.save)
+    if(this.platform.managesSaves)this.save.updatedAt=Math.max(Date.now(),this.save.updatedAt+1)
+    else saveLocal(this.save)
     void this.platform.saveData(structuredClone(this.save)).catch(()=>{})
   }
   focus(focused:boolean){this.blurred=!focused;this.sync()}
   private sync(){
     const muted=this.busyAd||this.hostPaused||this.blurred||document.hidden
-    this.audio.pause(muted)
-    const playing=!muted&&this.acting&&this.screen==='play'&&!this.pendingWin
+    this.audio.pause(this.platform.id==='crazygames'?this.hostPaused||this.blurred||document.hidden:muted)
+    const playing=!muted&&(this.acting||this.platform.id==='crazygames')&&this.screen==='play'&&!this.pendingWin
     if(this.active===playing)return
     this.active=playing
     this.ads.setPlaying(playing)
@@ -121,7 +122,8 @@ export class Game {
     const {music,sound,lang}=this.save.settings
     this.audio.settings(music,sound)
     document.documentElement.lang=lang
-    document.title=this.tr('Оранжерея зелий','Potion Greenhouse')
+    document.title=this.tr('Луновар','Lunovar')
+    document.querySelector?.('#stage canvas')?.setAttribute('aria-label',document.title)
   }
   private set(screen:Screen){
     this.screen=screen;this.entered=now();this.buttons={}
@@ -282,7 +284,7 @@ export class Game {
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
       case 'lang':case 'symbols':case 'sound':case 'music':{
         const s=this.save.settings
-        if(id==='lang')s.lang=s.lang==='ru'?'en':'ru'
+        if(id==='lang'){s.lang=s.lang==='ru'?'en':'ru';s.languageChosen=true}
         else s[id]=!s[id]
         this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
       }

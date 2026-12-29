@@ -1,6 +1,6 @@
 {
   "zones": [
-    { "id": 1, "nameRu": "Солнечный зал", "nameEn": "Sunlit Hall" },
+    { "id": 1, "nameRu": "Солнечный мыс", "nameEn": "Sunlit Cape" },
     { "id": 2, "nameRu": "Лунный сад", "nameEn": "Moon Garden" }
   ],
   "steps": [
@@ -30,7 +30,7 @@
   "letters": [
     { "afterLevel": 8, "textRu": "Сегодня зазвенел первый колокольчик. В последний раз я слышала его в ту ночь, когда из сада пропала звезда.", "textEn": "The first bluebell rang today. I last heard it the night a star went missing from the garden." },
     { "afterLevel": 16, "textRu": "Я нашла под фонарём цепочку крошечных следов. В каждом отпечатке лапы мерцает золотая пыльца.", "textEn": "I found a trail of tiny paw prints under the lantern. A speck of golden pollen glitters in each one." },
-    { "afterLevel": 24, "textRu": "Следы ведут к пруду. В воде отражается звезда, а над головой лишь стеклянная крыша. Куда же она спряталась?", "textEn": "The trail leads to the pond. A star shines in the water, but all I see above is a glass roof. Where could it be hiding?" },
+    { "afterLevel": 24, "textRu": "Следы ведут к пруду. В воде отражается звезда, а в небе её нет. Куда же она спряталась?", "textEn": "The trail leads to the pond. A star shines in the water, but I see only clouds overhead. Where could it be hiding?" },
     { "afterLevel": 32, "textRu": "Лисёнок принёс мне семечко, тёплое, как уголёк. Кажется, я знаю, во что превращаются звёзды, когда падают в наш сад. Посадим его вместе?", "textEn": "A fox cub brought me a seed as warm as an ember. I think I know what stars become when they land in our garden. Shall we plant it together?" }
   ],
   "streakRewards": [

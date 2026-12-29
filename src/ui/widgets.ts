@@ -13,23 +13,39 @@ const paints={
 }
 export class Panel{
   readonly scale:number
-  readonly y:number
-  readonly x:number
-  constructor(readonly c:Ctx,readonly buttons:Buttons,w:number,h:number,readonly height:number,title:string,elapsed:number){
+  y:number
+  x:number
+  private readonly wide:boolean
+  private readonly rightY:number
+  constructor(readonly c:Ctx,readonly buttons:Buttons,w:number,h:number,height:number,title:string,elapsed:number,cut=0){
     const p=clamp(elapsed/motion.pop)
-    const s=this.scale=Math.min(1.14,(w-24)/346,(h-29)/height)
-    this.x=w/2;this.y=(h-height*s)/2
+    // Use a facing page for the actions instead of reducing a tall phone
+    // dialog to half size in a 16:9 iframe.
+    this.wide=!!cut&&h<height+29&&w>=480
+    const half=this.wide?151:0
+    if(this.wide){
+      const right=height-cut
+      height=Math.max(cut+12,right+16,260)
+      this.rightY=(height-right)/2-cut
+    }else this.rightY=0
+    const s=this.scale=Math.min(1.14,(w-12)/(346+half*2),(h-14)/height)
+    this.x=w/2-half*s;this.y=(h-height*s)/2
     c.save();c.translate(this.x,this.y);c.scale(s,s)
     c.globalAlpha*=.38+p*.62
     c.translate(0,height/2)
     const zoom=1-.10*(1-p)**3+.026*Math.sin(p*Math.PI)
     c.scale(zoom,zoom);c.translate(0,-height/2)
-    rect(c,-172,6,344,height,30,'#09162399')
-    rect(c,-170,0,340,height,29,vertical(c,0,height,'#fbd77b','#995431','#ffcf6b','#8c4f2e'),ink,3)
-    rect(c,-163,7,326,height-14,24,vertical(c,12,height,'#fff8dc','#fff4dc','#f6d49f'),'#734029',2)
-    rect(c,-157,13,314,height-26,19,null,'#da9c576e',1.4)
-    rect(c,-162,8,324,59,23,vertical(c,6,65,'#397368','#164948','#15343f'),'#522b25',2)
-    rect(c,-157,13,314,49,18,null,'#a99d69',1.25)
+    c.translate(half,0)
+    rect(c,-172-half,6,344+half*2,height,30,'#09162399')
+    rect(c,-170-half,0,340+half*2,height,29,vertical(c,0,height,'#fbd77b','#995431','#ffcf6b','#8c4f2e'),ink,3)
+    rect(c,-163-half,7,326+half*2,height-14,24,vertical(c,12,height,'#fff8dc','#fff4dc','#f6d49f'),'#734029',2)
+    rect(c,-157-half,13,314+half*2,height-26,19,null,'#da9c576e',1.4)
+    if(this.wide){
+      rect(c,-1,24,2,height-48,1,'#b36a4555')
+      c.translate(-half,0)
+    }
+    rect(c,-155,8,310,59,23,vertical(c,6,65,'#397368','#164948','#15343f'),'#522b25',2)
+    rect(c,-150,13,300,49,18,null,'#a99d69',1.25)
     for(const side of [-1,1]){
       c.save();c.scale(side,1)
       leaf(c,151,20,-.5,29,'#3c6f40','#acd755')
@@ -39,9 +55,15 @@ export class Panel{
     }
     label(c,title,0,36,title.length>19?21:24,cream,256,900,'#10343c')
   }
+  right(){
+    if(!this.wide)return
+    this.c.translate(302,this.rightY)
+    this.x+=302*this.scale
+    this.y+=this.rightY*this.scale
+  }
   end(){this.c.restore()}
   hit(id:string,x:number,y:number,w:number,h:number){
-    this.buttons[id]={x:this.x+x*this.scale,y:this.y+y*this.scale,w:w*this.scale,h:h*this.scale}
+    this.buttons[id]={x:this.x+x*this.scale,y:this.y+y*this.scale,w:w*this.scale,h:Math.max(44,h*this.scale)}
   }
   text(text:string,y:number,size=17,color=dark,max=286,weight=700,x=0){
     label(this.c,text,x,y,size,color,max,weight)
@@ -64,7 +86,19 @@ export class Panel{
     rect(c,left,top+3,w,h,r,'#a55f39','#593327',2)
     rect(c,left,top,w,h,r,vertical(c,top,h,...paints[tone]),'#57392a',2)
     rect(c,left+3,top+3,w-6,h-6,r-2,null,'#fff5bb99',1.6)
-    this.text(text,y, w>175?18:15,tone==='muted'?'#665949':dark,w-18,800,x)
+    const video=['refill','rescue','bonus','double'].includes(id)
+    if(video){
+      c.save();c.translate(left+24,y)
+      rect(c,-13,-10,26,20,5,'#352545')
+      path(c,'M-3 -6 L6 0 -3 6Z','#fff5da');c.restore()
+    }
+    const gear=id==='settings'
+    if(gear){
+      c.save();c.translate(left+19,y)
+      for(let i=0;i<8;i++){rect(c,-1.7,-10,3.4,6,1,dark);c.rotate(Math.PI/4)}
+      oval(c,0,0,8,8,dark);oval(c,0,0,3.4,3.4,'#fff1ce');c.restore()
+    }
+    this.text(text,y,w>175?18:15,tone==='muted'?'#665949':dark,w-(video?55:gear?40:18),800,x+(video?14:gear?11:0))
     if(tone!=='muted')this.hit(id,x,y,w,h)
   }
   progress(y:number,got:number,total:number){

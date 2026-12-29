@@ -1,8 +1,7 @@
-import type { SaveData } from '../core/save'
+import { SAVE_KEY as key, type SaveData } from '../core/save'
 import { adResult, attempt, language, loadScript, notify } from './adapter'
 import { Local } from './local'
 
-const key = 'pgs_save_v1'
 type Cloud = { [key]?: SaveData }
 interface Player {
   getData(keys: string[]): Promise<Cloud>
@@ -34,6 +33,10 @@ export class Yandex extends Local {
   private sdk?: YSDK
   private player?: Player
   private paused = false
+  private playing = false
+  private requestedPlay = false
+  private ready = false
+  private locale?: string
   private listener?: (paused: boolean) => void
   private pending?: SaveData
   private writing?: Promise<void>
@@ -43,11 +46,14 @@ export class Yandex extends Local {
     if (!window.YaGames) await loadScript(this.id, '/sdk.js')
     const ya = window.YaGames
     if (!ya) return
-    this.sdk = await attempt(() => ya.init(), undefined)
-    this.adsAvailable = !!this.sdk?.adv
+    this.sdk = await attempt(() => ya.init(), undefined, 5000)
+    this.locale = this.sdk?.environment?.i18n?.lang
+    this.adsAvailable = typeof this.sdk?.adv?.showRewardedVideo === 'function'
     const pause = (state: boolean) => {
+      if (this.paused === state) return
       this.paused = state
       this.listener?.(state)
+      this.syncGameplay()
     }
     notify(() => this.sdk?.on?.('game_api_pause', () => pause(true)))
     notify(() => this.sdk?.on?.('game_api_resume', () => pause(false)))
@@ -58,10 +64,27 @@ export class Yandex extends Local {
     if (this.paused) listener(true)
   }
 
-  loadingFinished() { notify(() => this.sdk?.features?.LoadingAPI?.ready()) }
-  gameplayStart() { notify(() => this.sdk?.features?.GameplayAPI?.start()) }
-  gameplayStop() { notify(() => this.sdk?.features?.GameplayAPI?.stop()) }
-  getLang() { return language(this.sdk?.environment?.i18n?.lang) }
+  loadingFinished() {
+    if (this.ready) return
+    this.ready = true
+    notify(() => this.sdk?.features?.LoadingAPI?.ready())
+  }
+  gameplayStart() { this.requestedPlay = true; this.syncGameplay() }
+  gameplayStop() { this.requestedPlay = false; this.syncGameplay() }
+
+  private syncGameplay() {
+    // The SDK handles its own pause/resume pair and restores the previous
+    // GameplayAPI state. Only send a change if the game now needs a different one.
+    if (this.paused || this.playing === this.requestedPlay) return
+    this.playing = this.requestedPlay
+    const api = this.sdk?.features?.GameplayAPI
+    notify(() => this.playing ? api?.start() : api?.stop())
+  }
+
+  getLang() {
+    // The platform specifies Russian as fallback for these four locales.
+    return /^(be|kk|uk|uz)([-_]|$)/i.test(this.locale ?? '') ? 'ru' : language(this.locale)
+  }
 
   async loadData() {
     const sdk = this.sdk

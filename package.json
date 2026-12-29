@@ -14,7 +14,10 @@
     "bot":"node scripts/run.mjs tests/bot.ts",
     "gen:levels":"node scripts/run.mjs tools/generate-levels.ts",
     "validate":"node scripts/run.mjs tools/validate-levels.ts",
-    "e2e":"node tests/e2e/play.mjs"
+    "e2e":"node tests/e2e/play.mjs",
+    "build:portals":"node scripts/portals.mjs",
+    "test:portals":"node tests/e2e/portals.mjs",
+    "media":"node scripts/media.mjs"
   },
   "dependencies":{"pixi.js":"8.24.0"},
   "devDependencies":{"@types/node":"26.6.12","typescript":"5.9.3","playwright":"1.66.1","vite":"8.4.6","vitest":"5.1.2"}

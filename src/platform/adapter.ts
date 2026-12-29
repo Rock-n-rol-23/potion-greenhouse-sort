@@ -1,10 +1,11 @@
 import type { SaveData } from '../core/save'
 import config from '../config/ads.json'
 
-export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'local'
+export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'local'
 
 export interface PlatformAdapter {
   readonly id: PlatformId
+  readonly managesSaves?: boolean
   readonly purchasesEnabled: boolean
   readonly adsAvailable: boolean
   init(): Promise<void>

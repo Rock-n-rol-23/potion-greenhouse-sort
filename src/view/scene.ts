@@ -7,7 +7,7 @@ import {drawUI} from '../ui/screens'
 import type {Buttons} from './layout'
 import motion from '../config/motion.json'
 
-// Procedural Pixi textures. The scenery is redrawn only on resize, and only
+// Procedural Pixi textures. The scenery is redrawn on resize or chapter change, and only
 // the centre strip of the screen needs new pixels during a move.
 class Surface extends Sprite {
   private source:CanvasSource
@@ -30,6 +30,7 @@ export class Scene{
   private field=new Surface()
   private shadow=new Graphics()
   private ui=new Surface()
+  private chapter=-1
   private w=0
   private h=0
   private width=0
@@ -67,21 +68,26 @@ export class Scene{
       const id=['pause','close','continue'].find(k=>g.buttons[k])
       if(id){g.act(id);this.invalidate()}
     })
+    // Safe-area variables can change independently of the window bounds.
+    const stage=canvas.parentElement
+    if(stage&&typeof ResizeObserver!=='undefined')new ResizeObserver(()=>app.resize()).observe(stage)
     this.frame()
     app.ticker.add(()=>this.frame())
   }
   invalidate(){this.dirty=true}
   private resize(){
     const {width:w,height:h}=this.app.screen
-    if(w===this.w&&h===this.h)return
+    const chapter=Math.floor((this.g.level.id-1)/18)
+    if(w===this.w&&h===this.h&&this.chapter===chapter)return
+    this.chapter=chapter
     this.w=w;this.h=h
     this.width=Math.min(w,620);this.offset=(w-this.width)/2
     const d=Math.min(2,devicePixelRatio,4096/Math.max(w,h))
     this.sky.fit(w,h,Math.min(d,1.5))
     this.field.fit(this.width,h,d,this.offset)
     this.ui.fit(this.width,h,d,this.offset)
-    scenery(this.sky.ctx,w,h);this.sky.refresh()
-    this.shadow.clear().rect(0,0,w,h).fill({color:0x061925,alpha:.76})
+    scenery(this.sky.ctx,w,h,chapter);this.sky.refresh()
+    this.shadow.clear().rect(0,0,w,h).fill({color:0x061925,alpha:.62})
     this.invalidate()
   }
   private frame(){

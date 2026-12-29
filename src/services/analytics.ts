@@ -29,7 +29,7 @@ declare global {
   }
 }
 
-const key = 'pgs_events_v1'
+const key = 'lunovar_events_v1'
 const capacity = 500
 
 class LocalBuffer implements AnalyticsSink {
@@ -53,10 +53,10 @@ class LocalBuffer implements AnalyticsSink {
 }
 
 export class Analytics {
-  private readonly sinks: AnalyticsSink[] = [new LocalBuffer()]
+  private readonly sinks: AnalyticsSink[] = import.meta.env.VITE_PLATFORM ? [] : [new LocalBuffer()]
 
   constructor(private platform: PlatformId, private context: () => Context) {
-    if (new URLSearchParams(window.location.search).get('debug') === '1') {
+    if (!import.meta.env.VITE_PLATFORM && new URLSearchParams(window.location.search).get('debug') === '1') {
       this.sinks.push({ send: event => console.debug('[pgs]', event) })
     }
     // No trackers or network scripts are loaded by this game. A permitted
