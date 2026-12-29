@@ -52,14 +52,17 @@ import { audio } from './services/audio';
 import { getLang, localized, setLang, t } from './ui/i18n';
 import { Button, dimmer, iconButton, label, panel } from './ui/widgets/ui';
 import { Animator, ease, timings } from './view/animations';
-import { backdropTexture, logoMark, zoneTexture } from './view/art/backdrop';
+import { logoMark, zoneTexture } from './view/art/backdrop';
+import { LabBackdrop } from './view/lab-backdrop';
 import { UI, toNumber } from './view/art/colors';
 import { familiarTexture } from './view/art/familiars';
 import { chestTexture, handTexture, icons } from './view/art/icons';
 import { seedTexture } from './view/art/plants';
 import { setPaintScale } from './view/art/paint';
 import { BoardView } from './view/board-view';
-import { GreenhouseView } from './view/greenhouse-view';
+import { ShelfView } from './view/shelf-view';
+import { Ambient } from './view/ambient';
+import { resolveLanguage, isRussianHost } from './core/language';
 import { frameFor, levelLayout, type Frame } from './view/layout';
 import { Particles } from './view/particles';
 
@@ -99,7 +102,7 @@ export class Game {
   private readonly overlay = new Container();
   private readonly anim = new Animator();
   private particles = new Particles();
-  private backdrop = new Sprite();
+  private backdrop = new LabBackdrop();
   private frame: Frame = frameFor(375, 667);
   private adapter!: PlatformAdapter;
   private analytics!: Analytics;
@@ -108,7 +111,8 @@ export class Game {
   private screen: ScreenId = 'loading';
   private play: Play | null = null;
   private board: BoardView | null = null;
-  private greenhouse: GreenhouseView | null = null;
+  private greenhouse: ShelfView | null = null;
+  private ambient = new Ambient();
   private hand: Sprite | null = null;
   private time = 0;
   private demo = false;
@@ -148,7 +152,7 @@ export class Game {
       powerPreference: 'high-performance',
     });
     host.appendChild(this.app.canvas);
-    this.app.stage.addChild(this.backdrop, this.world, this.ui, this.overlay, this.particles);
+    this.app.stage.addChild(this.backdrop, this.ambient, this.world, this.ui, this.overlay, this.particles);
     this.world.addChild(this.particles);
     // Particles sit above the board but the overlay (modals) stays on top.
     this.app.stage.addChild(this.overlay);
@@ -168,8 +172,14 @@ export class Game {
     if (forced) this.save.level = Math.max(this.save.level, forced);
     this.forcedLevel = forced;
 
-    const lang = this.save.settings.lang ?? this.adapter.getLang();
+    const lang = resolveLanguage({
+      saved: this.save.settings.lang,
+      sdkLang: this.adapter.sdkLang ?? null,
+      browserLocales: [...(navigator.languages ?? []), navigator.language],
+      russianContext: this.adapter.id === 'yandex' || this.adapter.id === 'vk' || this.adapter.id === 'ok' || isRussianHost(location.hostname),
+    });
     setLang(lang);
+    this.adapter.onPlatformPause?.((paused) => this.onHidden(paused));
     audio.setMusic(this.save.settings.music);
     audio.setSound(this.save.settings.sound);
     if (this.adapter.forcedMute) {
@@ -204,10 +214,8 @@ export class Game {
   private layout(): void {
     this.frame = frameFor(window.innerWidth, window.innerHeight);
     const { scale, x, outerW, outerH } = this.frame;
-    this.backdrop.texture = backdropTexture(window.innerWidth, window.innerHeight);
-    this.backdrop.width = window.innerWidth;
-    this.backdrop.height = window.innerHeight;
-    this.backdrop.position.set(0, 0);
+    this.backdrop.layout(window.innerWidth, window.innerHeight);
+    this.ambient.layout(window.innerWidth, window.innerHeight);
     void outerW;
     void outerH;
     for (const layer of [this.world, this.ui, this.overlay, this.particles]) {
@@ -224,6 +232,8 @@ export class Game {
     this.particles.update(dt);
     this.board?.update(dt, this.time);
     this.greenhouse?.update(this.time);
+    this.ambient.update(dt / 1000, this.time);
+    this.backdrop.update(this.time);
     if (this.hand) this.hand.y = (this.handBaseY ?? 0) + Math.sin(this.time * 4) * 6;
   }
 
@@ -296,19 +306,24 @@ export class Game {
     this.clearUi();
     const { w, h } = this.frame;
     const zone = isZoneOpen(this.save, 1) ? 1 : 0;
-    const art = new Sprite(zoneTexture(zone, this.save.meta[zone] ?? 0, 340, 250));
+    const logo = new Sprite(logoMark(72));
+    logo.anchor.set(0.5);
+    logo.position.set(w / 2, 42);
+    logo.width = 84;
+    logo.height = 84;
+    const title = label(t('title'), 26, UI.panel);
+    title.position.set(w / 2, 104);
+    this.ui.addChild(logo, title);
+    this.ui.addChild(this.statChip(w / 2 - 70, 140, String(this.save.seeds), true));
+    this.ui.addChild(this.statChip(w / 2 + 70, 140, t('streak', { n: this.save.streak }), false));
+
+    const artTop = 164;
+    const artBottom = h - 196;
+    const artH = Math.max(180, artBottom - artTop);
+    const art = new Sprite(zoneTexture(zone, this.save.meta[zone] ?? 0, 340, Math.round(artH)));
     art.anchor.set(0.5);
-    art.position.set(w / 2, 168);
+    art.position.set(w / 2, artTop + artH / 2);
     this.ui.addChild(art);
-
-    const title = label(t('title'), 28, UI.panel);
-    title.position.set(w / 2, 36);
-    this.ui.addChild(title);
-    this.ui.addChild(this.seedChip(w / 2, 68));
-
-    const streak = label(t('streak', { n: this.save.streak }), 16, UI.seed);
-    streak.position.set(w / 2, 96);
-    this.ui.addChild(streak);
 
     const play = new Button(t('play', { n: Math.min(this.save.level, LAST_LEVEL) }), () =>
       this.startLevel(getLevel(this.save.level), false),
@@ -343,14 +358,26 @@ export class Game {
   }
 
   private seedChip(x: number, y: number): Container {
+    return this.statChip(x, y, String(this.save.seeds), true);
+  }
+
+  private statChip(x: number, y: number, text: string, sparks: boolean): Container {
     const root = new Container();
-    const icon = new Sprite(seedTexture(22));
-    icon.anchor.set(0.5);
-    const text = label(String(this.save.seeds), 20, UI.panel);
-    text.anchor.set(0, 0.5);
-    text.position.set(16, 0);
-    root.addChild(icon, text);
-    root.position.set(x - 16, y);
+    const bg = new Graphics();
+    const width = sparks ? 78 : 118;
+    bg.roundRect(-width / 2, -16, width, 32, 16).fill({ color: 0x1a1224, alpha: 0.72 });
+    bg.roundRect(-width / 2, -16, width, 32, 16).stroke({ width: 2, color: 0xe0a15a, alpha: 0.8 });
+    root.addChild(bg);
+    if (sparks) {
+      const icon = new Sprite(seedTexture(20));
+      icon.anchor.set(0.5);
+      icon.position.set(-width / 2 + 18, 0);
+      root.addChild(icon);
+    }
+    const caption = label(text, sparks ? 18 : 14, UI.panel, '800');
+    caption.position.set(sparks ? 8 : 0, 0);
+    root.addChild(caption);
+    root.position.set(x, y);
     return root;
   }
 
@@ -359,22 +386,28 @@ export class Game {
     this.clearUi();
     const { w, h } = this.frame;
     const title = label(t('greenhouse'), 28, UI.panel);
-    title.position.set(w / 2, 36);
-    this.ui.addChild(title, this.seedChip(w / 2, 68));
+    title.position.set(w / 2, 32);
+    this.ui.addChild(title, this.seedChip(w / 2, 64));
 
     ZONES.forEach((zone, i) => {
       const open = isZoneOpen(this.save, i);
-      const card = new Sprite(zoneTexture(i, open ? (this.save.meta[i] ?? 0) : 0, 168, 150));
+      const steps = open ? (this.save.meta[i] ?? 0) : 0;
+      const card = new Sprite(zoneTexture(i, steps, 168, 168));
       card.anchor.set(0.5);
       card.position.set(w / 2 + (i === 0 ? -86 : 86), 168);
-      card.alpha = open ? 1 : 0.45;
+      card.alpha = open ? 1 : 0.7;
       this.ui.addChild(card);
-      const name = label(localized(zone.nameRu, zone.nameEn), 15, UI.panel);
-      name.position.set(card.x, 252);
+      const name = label(localized(zone.nameRu, zone.nameEn), 14, UI.panel);
+      name.position.set(card.x, 262);
       this.ui.addChild(name);
+      const dots = new Graphics();
+      for (let s = 0; s < 8; s++) {
+        dots.circle(card.x - 28 + s * 8, 280, 2.6).fill(s < steps ? 0xffd45a : 0x5a4638);
+      }
+      this.ui.addChild(dots);
       if (!open) {
-        const lock = label(t('zoneLocked'), 12, UI.seed, '700');
-        lock.position.set(card.x, 272);
+        const lock = label(t('zoneLocked'), 11, UI.seed, '700');
+        lock.position.set(card.x, 296);
         this.ui.addChild(lock);
       }
     });
@@ -387,7 +420,7 @@ export class Game {
       16,
       UI.panel,
     );
-    info.position.set(w / 2, 300);
+    info.position.set(w / 2, 322);
     this.ui.addChild(info);
 
     if (next) {
@@ -396,7 +429,7 @@ export class Game {
         () => this.grow(),
         { fill: canBuyStep(this.save) ? UI.primary : UI.panelShade },
       );
-      grow.position.set(w / 2, 352);
+      grow.position.set(w / 2, 372);
       this.ui.addChild(grow);
     }
 
@@ -405,7 +438,7 @@ export class Game {
       const pic = new Sprite(familiarTexture(fam.id, 56));
       pic.anchor.set(0.5);
       pic.alpha = owned ? 1 : 0.28;
-      pic.position.set(48 + i * 70, 430);
+      pic.position.set(48 + i * 70, 460);
       this.ui.addChild(pic);
       if (owned) {
         pic.eventMode = 'static';
@@ -464,7 +497,7 @@ export class Game {
     this.clearUi();
     const { w, h } = this.frame;
     if (from === 'pause') this.overlay.addChild(dimmer(w, h));
-    const card = panel(320, 420);
+    const card = panel(320, 460);
     card.position.set(w / 2, h / 2);
     (from === 'pause' ? this.overlay : this.ui).addChild(card);
     const host = from === 'pause' ? this.overlay : this.ui;
@@ -493,22 +526,29 @@ export class Game {
       host.addChild(name, btn);
     }
 
-    const langBtn = new Button(getLang() === 'ru' ? 'Русский' : 'English', () => {
-      const next: Lang = getLang() === 'ru' ? 'en' : 'ru';
-      this.save.settings.lang = next;
-      setLang(next);
-      this.analytics.track('settings_change', { lang: next });
-      this.persist();
-      this.showSettings(from);
-    }, { w: 160, h: 42, fill: UI.secondary, size: 16 });
-    langBtn.position.set(w / 2, h / 2 + 100);
-    host.addChild(langBtn);
+    const langName = label(t('language'), 16, UI.text, '700');
+    langName.anchor.set(0, 0.5);
+    langName.position.set(w / 2 - 130, h / 2 + 92);
+    host.addChild(langName);
+    const pick = (lang: Lang, x: number): void => {
+      const btn = new Button(lang === 'ru' ? t('langRu') : t('langEn'), () => {
+        this.save.settings.lang = lang;
+        setLang(lang);
+        this.analytics.track('settings_change', { lang });
+        this.persist();
+        this.showSettings(from);
+      }, { w: 72, h: 40, fill: getLang() === lang ? UI.primary : UI.panelShade, size: 13 });
+      btn.position.set(x, h / 2 + 92);
+      host.addChild(btn);
+    };
+    pick('ru', w / 2 + 36);
+    pick('en', w / 2 + 114);
 
     const back = new Button(t('back'), () => (from === 'pause' ? this.showPause() : this.showHome()), {
       w: 160,
       fill: UI.panel,
     });
-    back.position.set(w / 2, h / 2 + 160);
+    back.position.set(w / 2, h / 2 + 170);
     host.addChild(back);
   }
 
@@ -543,7 +583,7 @@ export class Game {
       difficulty: level.difficulty,
       daily,
     });
-    this.adapter.gameplayStart();
+    if (!this.adapter.gameplayStartsOnInput) this.adapter.gameplayStart();
     this.rebuildLevel(true);
     const unseen = level.mechanics.find((m) => !this.save.seenMechanics.includes(m));
     if (unseen) this.showMechanic(unseen);
@@ -558,7 +598,7 @@ export class Game {
       if (c !== this.particles) c.destroy({ children: true });
     });
     const layout = levelLayout(this.frame, this.play.session.board.rows);
-    this.greenhouse = new GreenhouseView(this.anim, this.particles);
+    this.greenhouse = new ShelfView(this.anim, this.particles);
     const colors = boardColors(this.play.level.flasks);
     const bloomed = new Set(
       this.play.session.board.flasks.filter(isComplete).map((f) => f.layers[0]!),
@@ -635,6 +675,7 @@ export class Game {
 
   private async onFlask(index: number): Promise<void> {
     if (!this.play || !this.board || this.screen !== 'level') return;
+    if (this.adapter.gameplayStartsOnInput) this.adapter.gameplayStart();
     if (this.board.animating) {
       this.board.requestTap(index);
       return;
@@ -1004,8 +1045,27 @@ export class Game {
     const body = label(t('winSeeds', { n: balance.dailySeeds }), 18);
     body.position.set(w / 2, h / 2);
     const back = new Button(t('home'), () => this.showHome(), { w: 200 });
-    back.position.set(w / 2, h / 2 + 60);
+    back.position.set(w / 2, h / 2 + 48);
     this.overlay.addChild(title, body, back);
+    if (!this.dailyDoubled) {
+      this.analytics.track('rewarded_offer', { place: 'daily' });
+      const dbl = new Button(t('double'), () => void this.doubleDaily(), { w: 200, fill: UI.secondary, size: 15 });
+      dbl.position.set(w / 2, h / 2 + 100);
+      this.overlay.addChild(dbl);
+    }
+  }
+
+  private dailyDoubled = false;
+
+  private async doubleDaily(): Promise<void> {
+    const ok = await this.showRewarded();
+    if (!ok || this.dailyDoubled) return;
+    this.dailyDoubled = true;
+    this.save.seeds += balance.dailySeeds;
+    this.ads.markRewarded();
+    this.analytics.track('rewarded_complete', { place: 'daily' });
+    this.persist();
+    this.showDailyWin();
   }
 
   private showMechanic(id: MechanicId): void {
@@ -1099,9 +1159,31 @@ export class Game {
         this.continueAfterWin();
       } else this.screen = 'home';
     }, { w: 180 });
-    ok.position.set(w / 2, h / 2 + 100);
+    ok.position.set(w / 2, h / 2 + 88);
     this.overlay.addChild(pic, title, body, ok);
-    void booster;
+    this.analytics.track('rewarded_offer', { place: 'chest' });
+    const extra = new Button(t('chestAd'), () => void this.chestExtra(booster), {
+      w: 220,
+      h: 42,
+      fill: UI.secondary,
+      size: 14,
+    });
+    extra.position.set(w / 2, h / 2 + 136);
+    this.overlay.addChild(extra);
+  }
+
+  private async chestExtra(booster: BoosterId): Promise<void> {
+    const ok = await this.showRewarded();
+    if (!ok) return;
+    this.save.boosters[booster] += 1;
+    this.ads.markRewarded();
+    this.analytics.track('rewarded_complete', { place: 'chest' });
+    this.persist();
+    this.overlay.removeChildren().forEach((c) => c.destroy({ children: true }));
+    if (this.pendingAfterChest) {
+      this.pendingAfterChest = false;
+      this.continueAfterWin();
+    } else this.screen = 'home';
   }
 
   private maybeStreak(): void {

@@ -1,25 +1,25 @@
 {
   "zones": [
-    { "id": "hall", "nameRu": "Стеклянный зал", "nameEn": "Glass Hall" },
-    { "id": "pond", "nameRu": "Лунный пруд", "nameEn": "Moon Pond" }
+    { "id": "hall", "nameRu": "Зал алембика", "nameEn": "Alembic Hall" },
+    { "id": "vault", "nameRu": "Лунное хранилище", "nameEn": "Moon Vault" }
   ],
   "steps": [
-    { "id": "ivy", "zone": "hall", "costSeeds": 3, "kind": "plant", "nameRu": "Плющ на арке", "nameEn": "Ivy arch" },
-    { "id": "lanterns", "zone": "hall", "costSeeds": 4, "kind": "light", "nameRu": "Гирлянда фонариков", "nameEn": "Lantern garland" },
-    { "id": "tulips", "zone": "hall", "costSeeds": 4, "kind": "plant", "nameRu": "Клумба тюльпанов", "nameEn": "Tulip bed" },
-    { "id": "fountain", "zone": "hall", "costSeeds": 5, "kind": "decor", "nameRu": "Поющий фонтан", "nameEn": "Singing fountain" },
-    { "id": "mushrooms", "zone": "hall", "costSeeds": 5, "kind": "plant", "nameRu": "Грибная полянка", "nameEn": "Mushroom patch" },
-    { "id": "baskets", "zone": "hall", "costSeeds": 5, "kind": "plant", "nameRu": "Подвесные кашпо", "nameEn": "Hanging baskets" },
-    { "id": "orange", "zone": "hall", "costSeeds": 6, "kind": "plant", "nameRu": "Апельсиновое дерево", "nameEn": "Orange tree" },
-    { "id": "window", "zone": "hall", "costSeeds": 6, "kind": "decor", "nameRu": "Витраж-роза", "nameEn": "Rose window" },
-    { "id": "lilies", "zone": "pond", "costSeeds": 6, "kind": "plant", "nameRu": "Пруд с кувшинками", "nameEn": "Lily pond" },
-    { "id": "bridge", "zone": "pond", "costSeeds": 7, "kind": "decor", "nameRu": "Горбатый мостик", "nameEn": "Arched bridge" },
-    { "id": "oak", "zone": "pond", "costSeeds": 7, "kind": "plant", "nameRu": "Старый дуб", "nameEn": "Old oak" },
-    { "id": "ferns", "zone": "pond", "costSeeds": 7, "kind": "plant", "nameRu": "Звёздные папоротники", "nameEn": "Star ferns" },
-    { "id": "telescope", "zone": "pond", "costSeeds": 7, "kind": "decor", "nameRu": "Медный телескоп", "nameEn": "Copper telescope" },
-    { "id": "den", "zone": "pond", "costSeeds": 7, "kind": "decor", "nameRu": "Норка под корнями", "nameEn": "Den under the roots" },
-    { "id": "cauldron", "zone": "pond", "costSeeds": 8, "kind": "decor", "nameRu": "Котёл с зельем", "nameEn": "Potion cauldron" },
-    { "id": "moonflower", "zone": "pond", "costSeeds": 8, "kind": "plant", "nameRu": "Лунный цветок", "nameEn": "Moonflower" }
+    { "id": "hearth", "zone": "hall", "costSeeds": 3, "kind": "light", "nameRu": "Очаг под котлом", "nameEn": "Hearth under the cauldron" },
+    { "id": "lanterns", "zone": "hall", "costSeeds": 4, "kind": "light", "nameRu": "Медные фонари", "nameEn": "Copper lanterns" },
+    { "id": "shelf", "zone": "hall", "costSeeds": 4, "kind": "decor", "nameRu": "Полка склянок", "nameEn": "Vial shelf" },
+    { "id": "still", "zone": "hall", "costSeeds": 5, "kind": "decor", "nameRu": "Медный алембик", "nameEn": "Copper alembic" },
+    { "id": "mortar", "zone": "hall", "costSeeds": 5, "kind": "decor", "nameRu": "Ступка и пест", "nameEn": "Mortar and pestle" },
+    { "id": "books", "zone": "hall", "costSeeds": 5, "kind": "decor", "nameRu": "Книга рецептов", "nameEn": "Recipe book" },
+    { "id": "crystals", "zone": "hall", "costSeeds": 6, "kind": "decor", "nameRu": "Кристаллы на столе", "nameEn": "Crystals on the bench" },
+    { "id": "window", "zone": "hall", "costSeeds": 6, "kind": "decor", "nameRu": "Лунное окно", "nameEn": "Moon window" },
+    { "id": "orbs", "zone": "vault", "costSeeds": 6, "kind": "decor", "nameRu": "Сферы эссенции", "nameEn": "Essence orbs" },
+    { "id": "stairs", "zone": "vault", "costSeeds": 7, "kind": "decor", "nameRu": "Винтовая лестница", "nameEn": "Spiral stair" },
+    { "id": "telescope", "zone": "vault", "costSeeds": 7, "kind": "decor", "nameRu": "Медный телескоп", "nameEn": "Copper telescope" },
+    { "id": "runes", "zone": "vault", "costSeeds": 7, "kind": "light", "nameRu": "Руны на полу", "nameEn": "Floor runes" },
+    { "id": "cabinet", "zone": "vault", "costSeeds": 7, "kind": "decor", "nameRu": "Шкаф эликсиров", "nameEn": "Elixir cabinet" },
+    { "id": "nest", "zone": "vault", "costSeeds": 7, "kind": "decor", "nameRu": "Гнездо фамильяра", "nameEn": "Familiar nest" },
+    { "id": "cauldron", "zone": "vault", "costSeeds": 8, "kind": "decor", "nameRu": "Котёл лунного света", "nameEn": "Moonlight cauldron" },
+    { "id": "moonstone", "zone": "vault", "costSeeds": 8, "kind": "light", "nameRu": "Лунный камень", "nameEn": "Moonstone" }
   ],
   "familiars": [
     {
@@ -28,8 +28,8 @@
     },
     {
       "id": "hedgehog", "unlockStep": 5, "nameRu": "Шуршик", "nameEn": "Rustle",
-      "lineRu": "Грибы пересчитал. Все на месте, кроме одного. Вкусного.",
-      "lineEn": "I counted the mushrooms. All here but one. A tasty one."
+      "lineRu": "Склянки пересчитал. Все на месте, кроме одной. Вкусной.",
+      "lineEn": "I counted the vials. All here but one. A tasty one."
     },
     {
       "id": "owl", "unlockStep": 11, "nameRu": "Софья", "nameEn": "Sophie",
@@ -45,23 +45,23 @@
   "letters": [
     {
       "afterLevel": 8,
-      "textRu": "Мой дорогой ученик! Раз ты читаешь это письмо, оранжерея снова дышит. Я ушла искать последнее семя Лунного цветка: без него зима войдёт сюда насовсем.",
-      "textEn": "My dear apprentice! If you are reading this, the greenhouse is breathing again. I have gone to find the last seed of the Moonflower: without it, winter will move in for good."
+      "textRu": "Мой дорогой ученик! Раз ты читаешь это письмо, лаборатория снова дышит. Я ушла искать последний лунный камень: без него алембик погаснет насовсем.",
+      "textEn": "My dear apprentice! If you are reading this, the laboratory is breathing again. I have gone to find the last moonstone: without it, the alembic will go dark for good."
     },
     {
       "afterLevel": 16,
-      "textRu": "След привёл меня к старой мельнице, но кто-то успел раньше. На подоконнике остались отпечаток лапы и капля синего зелья. Проверь, все ли фамильяры дома?",
-      "textEn": "The trail led me to the old mill, but someone got there first. There is a paw print on the windowsill and a drop of blue potion. Are all the familiars at home?"
+      "textRu": "След привёл меня к старой башне, но кто-то успел раньше. На подоконнике остались отпечаток лапы и капля синего зелья. Проверь, все ли фамильяры дома?",
+      "textEn": "The trail led me to the old tower, but someone got there first. There is a paw print on the windowsill and a drop of blue potion. Are all the familiars at home?"
     },
     {
       "afterLevel": 24,
-      "textRu": "Я нашла вора! Это маленький дракончик: он не крал семя, а согревал его дыханием. Возвращаться один он боится, так что зажги побольше огней.",
-      "textEn": "I found the thief! It is a little dragon: he was not stealing the seed, he kept it warm with his breath. He is afraid to come back alone, so light more lanterns."
+      "textRu": "Я нашла вора! Это маленький дракончик: он не крал камень, а согревал его дыханием. Возвращаться один он боится, так что зажги побольше фонарей.",
+      "textEn": "I found the thief! It is a little dragon: he was not stealing the stone, he kept it warm with his breath. He is afraid to come back alone, so light more lanterns."
     },
     {
       "afterLevel": 32,
-      "textRu": "Мы уже у калитки, но она замёрзла изнутри. А на стекле иней нарисовал дверь, которой раньше не было... Не открывай её, пока я не вернусь!",
-      "textEn": "We are at the gate, but it is frozen from the inside. And the frost has drawn a door on the glass that was never there... Do not open it until I am back!"
+      "textRu": "Мы уже у двери лаборатории, но она замёрзла изнутри. А на стекле иней нарисовал дверь, которой раньше не было... Не открывай её, пока я не вернусь!",
+      "textEn": "We are at the laboratory door, but it is frozen from the inside. And the frost has drawn a door on the glass that was never there... Do not open it until I am back!"
     }
   ],
   "streakRewards": [

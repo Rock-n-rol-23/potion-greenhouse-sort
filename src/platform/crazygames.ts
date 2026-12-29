@@ -36,6 +36,7 @@ export class CrazyGamesAdapter implements PlatformAdapter {
   readonly id = 'crazygames' as const;
   readonly purchasesEnabled = false;
   forcedMute = false;
+  sdkLang: string | null = null;
   private sdk: CrazySdk | null = null;
 
   async init(): Promise<void> {
@@ -52,6 +53,8 @@ export class CrazyGamesAdapter implements PlatformAdapter {
       this.forcedMute = s.muteAudio === true;
     });
     sdk.game.loadingStart();
+    const locale = (sdk as CrazySdk & { user?: { systemInfo?: { locale?: string } } }).user?.systemInfo?.locale;
+    this.sdkLang = locale ?? null;
   }
 
   loadingFinished(): void {
@@ -101,6 +104,9 @@ export class CrazyGamesAdapter implements PlatformAdapter {
   }
 
   getLang() {
+    const lang = this.sdkLang?.toLowerCase() ?? '';
+    if (lang.startsWith('ru')) return 'ru';
+    if (lang) return 'en';
     return browserLang();
   }
 }

@@ -1,6 +1,8 @@
-# Оранжерея зелий
+# Лунный алембик
 
-Water-sort головоломка. Игрок переливает цветные зелья между колбами, и каждая собранная колба тут же оживляет растение в оранжерее над полем. Между уровнями семена тратятся на рост оранжереи: открываются две зоны, четыре фамильяра и письма садовницы.
+Water-sort головоломка. Игрок переливает цветные зелья между колбами, и каждая собранная колба ставит готовую склянку на полку над полем. Между уровнями искры тратятся на лабораторию: открываются зал алембика и лунное хранилище, четыре фамильяра и письма наставницы.
+
+Репозиторий по-прежнему называется `potion-greenhouse-sort`: адрес GitHub Pages не менялся.
 
 Живая сборка: https://rock-n-rol-23.github.io/potion-greenhouse-sort/
 
@@ -26,13 +28,13 @@ npm run preview
 
 | Параметр | Что делает |
 |---|---|
-| `?platform=local\|poki\|yandex\|crazygames` | Принудительно выбирает площадку |
+| `?platform=local\|poki\|yandex\|crazygames\|gamedistribution\|vk\|ok` | Принудительно выбирает площадку |
 | `?demo=1` | Показывает демо-рекламу на 3 секунды вместо SDK |
 | `?debug=1` | Пишет события аналитики в консоль |
 | `?e2e=1` | Включает `window.__pgs` для автотестов |
 | `?level=N` | Сразу открывает уровень N |
 
-Сборки для площадок: `npm run build:poki`, `npm run build:yandex`, `npm run build:crazygames`. В `index.html` такой сборки подключается только SDK этой площадки.
+Сборки для площадок: `npm run build:poki`, `npm run build:yandex`, `npm run build:crazygames`, `npm run build:gamedistribution`, `npm run build:vk`, `npm run build:ok`. Архивы: `npm run pack:platforms`. В `index.html` такой сборки подключается только SDK этой площадки. Чеклисты: [`docs/platforms.md`](docs/platforms.md). Аудит: [`docs/audit-v1.md`](docs/audit-v1.md).
 
 ## Управление
 

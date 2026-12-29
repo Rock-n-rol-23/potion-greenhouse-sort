@@ -5,6 +5,8 @@ const SDK_SCRIPTS: Record<string, string> = {
   poki: 'https://game-cdn.poki.com/scripts/v2/poki-sdk.js',
   yandex: '/sdk.js',
   crazygames: 'https://sdk.crazygames.com/crazygames-sdk-v3.js',
+  vk: 'https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js',
+  ok: 'https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js',
 };
 
 function platformSdk(src: string | undefined): Plugin {
