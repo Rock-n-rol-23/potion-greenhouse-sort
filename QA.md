@@ -1,14 +1,14 @@
-# Луновар 1.2 · Приёмка MVP и аудит 29 декабря 2026 года
+# Луновар 1.3.0 · Приёмка MVP и аудит 29 декабря 2026 года
 
 В тестовой веб-версии реализован 51 пункт из 54 в реестре, с оговорками ниже. В это число входят все обязательные пункты MVP, ежедневная головоломка и письма. Вибрация, замки с короткими колбами и реальные покупки в исходный MVP не входят.
 
-- [Сборка и тесты](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233) · [Воспроизводимость набора уровней](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189171)
-- [Мобильные и узкие экраны](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18171811332) · [Компьютер](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18172435466) · [Шесть сборок в браузере](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18171088740)
-- [Играть на Pages](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/) · [Комплект для площадок](docs/RELEASE.md) · [Повторить проверки](README.md)
+- [Сборка и тесты](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812) · [Воспроизводимость набора уровней](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189171)
+- [Мобильные и узкие экраны](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18181671470) · [Компьютер](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18182900578) · [Шесть сборок в браузере](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18181451702)
+- [Играть на Pages](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/?v=1.3.0) · [Комплект для площадок](docs/RELEASE.md) · [Повторить проверки](README.md)
 
-## Изменения в версии 1.2
+## Проверки версии 1.3.0
 
-Проверена сборка [74fd3c6](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/commit/74fd3c6a46fb5793e516112cdec06322c87c76bf) ветки `feature/greenhouse-mvp` с португальской локализацией и локальной воронкой. Публикация пропущена. На Pages осталась предыдущая сборка 1.2.0.
+На GitHub Pages опубликована [сборка fabd1e3](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/commit/fabd1e384f7d006350d30047313efd8a840c1d37) с португальской локализацией, выбором языка из списка и локальной воронкой. На главной скрыты поле и панель бустеров.
 
 | Проверка | Ожидаемое поведение |
 |---|---|
@@ -29,7 +29,7 @@
 
 ## Проверка сборки в Chrome
 
-220 снимков в исходном размере · [RU](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18170627859) · [EN](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18170289398) · [pt-BR](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52584189233/artifacts/18172731163). Пройдены 12 из 12 сценариев. Ошибок JavaScript и сообщений уровня error нет. Горизонтальная прокрутка и пересечения надписей в проверенных сценах не обнаружены.
+220 снимков в исходном размере · [RU](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18181862642) · [EN](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18181447061) · [pt-BR](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52608329812/artifacts/18180818835). Пройдены 12 из 12 сценариев. Ошибок JavaScript и сообщений уровня error нет. Горизонтальная прокрутка и пересечения надписей в проверенных сценах не обнаружены.
 
 `npm run matrix` запускает 12 сценариев с чистыми контекстами браузера. Для 375×667, 390×844, 844×390 и 1440×900 используются локали ru-RU, en-US и pt-BR. Параметр `lang` в этих запусках отсутствует. Для каждого сочетания Playwright сохраняет 17 снимков исходного размера. Для pt-BR дополнительно проверены карточки механик на уровнях 8, 18, 32 и 46 на каждом размере.
 
