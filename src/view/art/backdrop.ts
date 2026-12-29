@@ -1,360 +1,307 @@
-/** Night laboratory backdrop and the two rooms of the alchemist's tower. */
+/** Layered night laboratory: sky, shelves, hearth glow, and the two meta rooms. */
 
 import type { Texture } from 'pixi.js';
-import { alpha } from './colors';
+import { alpha, POTION } from './colors';
 import { circle, fill, paint, radial, shape, stroke, vertical, type Ctx } from './paint';
 
-function star(c: Ctx, x: number, y: number, r: number, a: number): void {
-  circle(c, x, y, r);
-  fill(c, `rgba(255, 244, 214, ${a})`);
+function jar(c: Ctx, x: number, y: number, s: number, color: string, lit: boolean): void {
+  c.save();
+  c.translate(x, y);
+  c.scale(s, s);
+  if (lit) {
+    circle(c, 0, -4, 13);
+    fill(c, alpha(color, 0.22));
+  }
+  c.beginPath();
+  c.moveTo(-5, -18);
+  c.lineTo(-5, -12);
+  c.lineTo(-8, -8);
+  c.lineTo(-8, 2);
+  c.quadraticCurveTo(-8, 9, 0, 9);
+  c.quadraticCurveTo(8, 9, 8, 2);
+  c.lineTo(8, -8);
+  c.lineTo(5, -12);
+  c.lineTo(5, -18);
+  c.closePath();
+  shape(c, lit ? 'rgba(232, 246, 255, 0.95)' : 'rgba(48, 40, 64, 0.92)', 1.2);
+  c.beginPath();
+  c.moveTo(-6, lit ? -2 : 3);
+  c.lineTo(-6, 2);
+  c.quadraticCurveTo(0, 7, 6, 2);
+  c.lineTo(6, lit ? -2 : 3);
+  c.closePath();
+  fill(c, lit ? color : 'rgba(78, 64, 96, 0.95)');
+  c.fillStyle = 'rgba(255,255,255,0.45)';
+  c.fillRect(-6, -8, 1.6, 8);
+  c.fillStyle = lit ? '#E0A15A' : '#5A4638';
+  c.fillRect(-4, -22, 8, 4);
+  c.restore();
 }
 
-/** Painted once per size. The caller scales the sprite to the window. */
-export function backdropTexture(w: number, h: number): Texture {
+function shelf(c: Ctx, x: number, y: number, w: number): void {
+  c.fillStyle = '#6E4629';
+  c.fillRect(x, y, w, 6);
+  c.fillStyle = '#C08C5A';
+  c.fillRect(x, y, w, 2);
+}
+
+/** Cool night sky, moon, stars, distant towers. */
+export function skyTexture(w: number, h: number): Texture {
   const W = Math.max(2, Math.round(w));
   const H = Math.max(2, Math.round(h));
-  return paint(`lab:${W}x${H}`, W, H, (c) => {
-    c.fillStyle = vertical(c, 0, H, '#12081F', '#24124A', '#3A1A4E', '#1A1028');
+  return paint(`sky:${W}x${H}`, W, H, (c) => {
+    c.fillStyle = vertical(c, 0, H, '#070614', '#14102C', '#1C1638', '#24182E');
     c.fillRect(0, 0, W, H);
-
-    // Moon and its halo.
     const mx = W * 0.78;
-    const my = H * 0.12;
-    const halo = c.createRadialGradient(mx, my, 8, mx, my, Math.min(W, H) * 0.28);
-    halo.addColorStop(0, 'rgba(255, 226, 160, 0.45)');
-    halo.addColorStop(1, 'rgba(255, 226, 160, 0)');
+    const my = H * 0.13;
+    const halo = c.createRadialGradient(mx, my, 6, mx, my, Math.min(W, H) * 0.34);
+    halo.addColorStop(0, 'rgba(186, 214, 255, 0.42)');
+    halo.addColorStop(0.45, 'rgba(120, 150, 220, 0.12)');
+    halo.addColorStop(1, 'rgba(120, 150, 220, 0)');
     c.fillStyle = halo;
-    c.fillRect(0, 0, W, H * 0.45);
-    circle(c, mx, my, Math.min(W, H) * 0.055);
-    fill(c, '#FFE7B0');
-    circle(c, mx - 8, my - 4, Math.min(W, H) * 0.012);
-    fill(c, 'rgba(210, 170, 110, 0.45)');
-
-    // Stars, stable for a given size.
-    for (let i = 0; i < 48; i++) {
-      const x = ((i * 97) % 1000) / 1000 * W;
-      const y = ((i * 53) % 420) / 1000 * H;
-      star(c, x, y, i % 7 === 0 ? 1.6 : 0.8, 0.35 + (i % 5) * 0.1);
+    c.fillRect(0, 0, W, H * 0.55);
+    circle(c, mx, my, Math.min(W, H) * 0.048);
+    fill(c, '#F4F0D8');
+    circle(c, mx - 7, my - 3, Math.min(W, H) * 0.01);
+    fill(c, 'rgba(170, 180, 210, 0.45)');
+    for (let i = 0; i < 70; i++) {
+      const x = (((i * 97) % 1000) / 1000) * W;
+      const y = (((i * 53) % 480) / 1000) * H;
+      circle(c, x, y, i % 9 === 0 ? 1.5 : 0.7);
+      fill(c, `rgba(230, 236, 255, ${0.28 + (i % 5) * 0.1})`);
     }
+    c.fillStyle = '#0C0A18';
+    const towers = [
+      [0.02, 0.34, 0.1, 0.28],
+      [0.12, 0.28, 0.08, 0.34],
+      [0.86, 0.3, 0.12, 0.32],
+    ] as const;
+    for (const [x, y, tw, th] of towers) {
+      c.fillRect(W * x, H * y, W * tw, H * th);
+      c.beginPath();
+      c.moveTo(W * x, H * y);
+      c.lineTo(W * (x + tw / 2), H * (y - 0.05));
+      c.lineTo(W * (x + tw), H * y);
+      c.fill();
+      c.fillStyle = 'rgba(255, 196, 110, 0.55)';
+      c.fillRect(W * (x + tw * 0.35), H * (y + 0.06), W * tw * 0.22, H * 0.035);
+      c.fillStyle = '#0C0A18';
+    }
+  });
+}
 
-    // Distant tower silhouette.
-    c.fillStyle = '#1A0E2C';
+/** Mid layer: arched window, side shelves, silhouetted jars. Transparent centre keeps flasks clear. */
+export function midTexture(w: number, h: number): Texture {
+  const W = Math.max(2, Math.round(w));
+  const H = Math.max(2, Math.round(h));
+  return paint(`mid:${W}x${H}`, W, H, (c) => {
+    c.strokeStyle = alpha('#D7A15A', 0.7);
+    c.lineWidth = Math.max(5, W * 0.01);
     c.beginPath();
-    c.moveTo(W * 0.08, H * 0.42);
-    c.lineTo(W * 0.08, H * 0.22);
-    c.lineTo(W * 0.16, H * 0.16);
-    c.lineTo(W * 0.24, H * 0.22);
-    c.lineTo(W * 0.24, H * 0.42);
-    c.closePath();
-    c.fill();
-    c.fillStyle = '#2A1840';
-    c.fillRect(W * 0.13, H * 0.26, W * 0.05, H * 0.06);
-
-    // Arched window frame, kept dark so flasks stay readable.
-    c.strokeStyle = alpha('#E0A15A', 0.55);
-    c.lineWidth = Math.max(6, W * 0.012);
-    c.beginPath();
-    c.moveTo(W * 0.06, H);
-    c.lineTo(W * 0.06, H * 0.34);
-    c.quadraticCurveTo(W * 0.5, H * 0.08, W * 0.94, H * 0.34);
-    c.lineTo(W * 0.94, H);
+    c.moveTo(W * 0.08, H);
+    c.lineTo(W * 0.08, H * 0.36);
+    c.quadraticCurveTo(W * 0.5, H * 0.1, W * 0.92, H * 0.36);
+    c.lineTo(W * 0.92, H);
     c.stroke();
 
-    // Light shaft from the moon, soft and off to the side of the board.
+    const side = Math.min(W * 0.16, 120);
+    for (const left of [true, false]) {
+      const x = left ? 0 : W - side;
+      c.fillStyle = 'rgba(18, 12, 28, 0.55)';
+      c.fillRect(x, H * 0.34, side, H * 0.5);
+      for (let row = 0; row < 3; row++) {
+        const y = H * 0.42 + row * H * 0.12;
+        shelf(c, x + 6, y, side - 12);
+        for (let i = 0; i < 3; i++) {
+          jar(c, x + 16 + i * ((side - 28) / 2), y, 0.85, POTION[1 + ((row + i) % 8)]!, row === 1);
+        }
+      }
+    }
+
+    // Cool shaft from the moon, kept to the right edge.
     c.save();
-    c.globalAlpha = 0.07;
-    c.fillStyle = '#FFE2A0';
+    c.globalAlpha = 0.08;
+    c.fillStyle = '#D6E4FF';
     c.beginPath();
-    c.moveTo(mx - 6, my);
-    c.lineTo(W * 0.7, H);
-    c.lineTo(W * 0.92, H);
+    c.moveTo(W * 0.76, H * 0.12);
+    c.lineTo(W * 0.68, H);
+    c.lineTo(W * 0.9, H);
     c.closePath();
     c.fill();
     c.restore();
-
-    // Stone floor.
-    c.fillStyle = vertical(c, H * 0.78, H, 'rgba(28, 16, 36, 0)', '#2A1830', '#160E1C');
-    c.fillRect(0, H * 0.78, W, H * 0.22);
-    c.strokeStyle = alpha('#C9844A', 0.25);
-    c.lineWidth = 2;
-    for (let i = 1; i < 5; i++) {
-      c.beginPath();
-      c.moveTo(0, H * 0.82 + i * 8);
-      c.lineTo(W, H * 0.82 + i * 8);
-      c.stroke();
-    }
-
-    // Copper pipes along the sides.
-    for (const x of [W * 0.04, W * 0.96]) {
-      c.strokeStyle = '#C9844A';
-      c.lineWidth = 5;
-      c.beginPath();
-      c.moveTo(x, H * 0.4);
-      c.lineTo(x, H * 0.86);
-      c.stroke();
-      circle(c, x, H * 0.52, 7);
-      shape(c, '#E0A15A', 1.5);
-    }
-
-    // Warm hearth glow at the bottom, away from the flasks.
-    const hearth = c.createRadialGradient(W * 0.5, H * 0.98, 10, W * 0.5, H * 0.9, W * 0.4);
-    hearth.addColorStop(0, 'rgba(255, 140, 60, 0.28)');
-    hearth.addColorStop(1, 'rgba(255, 140, 60, 0)');
-    c.fillStyle = hearth;
-    c.fillRect(0, H * 0.7, W, H * 0.3);
   });
 }
 
-function vial(c: Ctx, x: number, y: number, color: string): void {
-  c.beginPath();
-  c.moveTo(x - 6, y - 16);
-  c.lineTo(x - 6, y - 4);
-  c.quadraticCurveTo(x - 6, y + 6, x, y + 6);
-  c.quadraticCurveTo(x + 6, y + 6, x + 6, y - 4);
-  c.lineTo(x + 6, y - 16);
-  c.closePath();
-  shape(c, alpha('#DDF3FF', 0.85), 1.4);
-  c.beginPath();
-  c.moveTo(x - 4, y - 2);
-  c.lineTo(x - 4, y + 2);
-  c.quadraticCurveTo(x, y + 5, x + 4, y + 2);
-  c.lineTo(x + 4, y - 2);
-  c.closePath();
-  fill(c, color);
-  c.fillStyle = '#C9844A';
-  c.fillRect(x - 4, y - 20, 8, 4);
+/** Warm hearth at the bottom and a soft vignette so the board stays the brightest thing. */
+export function glowTextureLayer(w: number, h: number): Texture {
+  const W = Math.max(2, Math.round(w));
+  const H = Math.max(2, Math.round(h));
+  return paint(`glowlayer:${W}x${H}`, W, H, (c) => {
+    const hearth = c.createRadialGradient(W * 0.5, H * 1.02, 8, W * 0.5, H * 0.86, W * 0.55);
+    hearth.addColorStop(0, 'rgba(255, 132, 48, 0.42)');
+    hearth.addColorStop(0.45, 'rgba(180, 70, 30, 0.16)');
+    hearth.addColorStop(1, 'rgba(180, 70, 30, 0)');
+    c.fillStyle = hearth;
+    c.fillRect(0, H * 0.62, W, H * 0.38);
+
+    c.fillStyle = vertical(c, H * 0.8, H, 'rgba(20, 10, 16, 0)', '#1A1018');
+    c.fillRect(0, H * 0.8, W, H * 0.2);
+
+    const vig = c.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.18, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
+    vig.addColorStop(0, 'rgba(0,0,0,0)');
+    vig.addColorStop(1, 'rgba(4, 2, 10, 0.38)');
+    c.fillStyle = vig;
+    c.fillRect(0, 0, W, H);
+  });
 }
 
-/** Meta room picture. `steps` is how many steps of this room are already restored. */
+/** Single composite kept for callers that still want one texture. */
+export function backdropTexture(w: number, h: number): Texture {
+  return skyTexture(w, h);
+}
+
+function roomBase(c: Ctx, W: number, H: number, vault: boolean): void {
+  c.fillStyle = vertical(c, 0, H, vault ? '#12182C' : '#241428', vault ? '#1A2238' : '#3A2030');
+  c.fillRect(0, 0, W, H);
+  // Window.
+  c.fillStyle = vault ? '#1A2848' : '#1A2040';
+  c.beginPath();
+  c.moveTo(W * 0.62, H * 0.12);
+  c.lineTo(W * 0.62, H * 0.38);
+  c.lineTo(W * 0.9, H * 0.38);
+  c.lineTo(W * 0.9, H * 0.12);
+  c.quadraticCurveTo(W * 0.76, H * 0.02, W * 0.62, H * 0.12);
+  c.fill();
+  circle(c, W * 0.78, H * 0.18, Math.min(W, H) * 0.06);
+  fill(c, '#F4F0D8');
+  // Floor.
+  c.fillStyle = vault ? '#16101C' : '#2A1818';
+  c.fillRect(0, H * 0.7, W, H * 0.3);
+  c.strokeStyle = alpha('#E0A15A', 0.35);
+  c.lineWidth = 2;
+  c.strokeRect(4, 4, W - 8, H - 8);
+}
+
+/** Meta room. Furniture is always drawn; each restored step lights another piece. */
 export function zoneTexture(zone: number, steps: number, w: number, h: number): Texture {
   const W = Math.round(w);
   const H = Math.round(h);
-  return paint(`room:${zone}:${steps}:${W}x${H}`, W, H, (c) => {
+  return paint(`room2:${zone}:${steps}:${W}x${H}`, W, H, (c) => {
     const vault = zone === 1;
-    c.fillStyle = vertical(c, 0, H, vault ? '#1A1030' : '#2A1840', vault ? '#241838' : '#3A2248');
-    c.fillRect(0, 0, W, H);
-    c.strokeStyle = alpha('#E0A15A', 0.5);
-    c.lineWidth = 3;
-    c.strokeRect(8, 8, W - 16, H - 16);
-    c.fillStyle = vault ? '#1C1228' : '#2A1A30';
-    c.fillRect(10, H * 0.68, W - 20, H * 0.28);
+    roomBase(c, W, H, vault);
+    const lit = (n: number): boolean => steps >= n;
 
-    const built = (n: number): boolean => steps >= n;
-    if (!vault) {
-      if (built(1)) hearth(c, W * 0.22, H * 0.72);
-      if (built(2)) lanterns(c, W, H * 0.2);
-      if (built(3)) shelf(c, W * 0.62, H * 0.42);
-      if (built(4)) alembic(c, W * 0.38, H * 0.66);
-      if (built(5)) mortar(c, W * 0.74, H * 0.7);
-      if (built(6)) book(c, W * 0.18, H * 0.58);
-      if (built(7)) crystals(c, W * 0.5, H * 0.72);
-      if (built(8)) moonWindow(c, W * 0.5, H * 0.28);
-    } else {
-      if (built(1)) orbs(c, W * 0.28, H * 0.5);
-      if (built(2)) stair(c, W * 0.78, H * 0.62);
-      if (built(3)) telescope(c, W * 0.62, H * 0.64);
-      if (built(4)) runes(c, W * 0.5, H * 0.78);
-      if (built(5)) cabinet(c, W * 0.22, H * 0.58);
-      if (built(6)) nest(c, W * 0.84, H * 0.74);
-      if (built(7)) cauldron(c, W * 0.42, H * 0.7);
-      if (built(8)) moonstone(c, W * 0.5, H * 0.4);
+    // Two shelves of collection vials: one more lights up per step.
+    shelf(c, W * 0.08, H * 0.4, W * 0.52);
+    shelf(c, W * 0.08, H * 0.58, W * 0.52);
+    for (let i = 0; i < 8; i++) {
+      const row = i < 4 ? 0.4 : 0.58;
+      const col = i % 4;
+      jar(c, W * 0.14 + col * (W * 0.11), H * row, Math.min(W, H) / 130, POTION[1 + (i % 8)]!, lit(i + 1));
     }
-    if (steps === 0) {
-      c.fillStyle = alpha('#8A6A48', 0.35);
-      c.fillRect(W * 0.3, H * 0.7, W * 0.4, 8);
+
+    if (!vault) {
+      // Hearth.
+      c.fillStyle = '#3A2824';
+      c.fillRect(W * 0.1, H * 0.74, W * 0.22, H * 0.16);
+      if (lit(1)) {
+        c.beginPath();
+        c.moveTo(W * 0.16, H * 0.88);
+        c.quadraticCurveTo(W * 0.21, H * 0.7, W * 0.26, H * 0.88);
+        fill(c, '#FF8A3A');
+      }
+      if (lit(2)) {
+        for (let i = 0; i < 4; i++) {
+          circle(c, W * (0.18 + i * 0.16), H * 0.16, 4);
+          fill(c, '#FFD45A');
+        }
+      }
+      // Workbench and alembic stay in the room; restoring a step lights them.
+      shelf(c, W * 0.34, H * 0.78, W * 0.56);
+      c.beginPath();
+      c.ellipse(W * 0.7, H * 0.66, W * 0.11, H * 0.09, 0, 0, Math.PI * 2);
+      shape(c, lit(4) ? '#E0B06A' : '#6A5344', 1.6);
+      c.beginPath();
+      c.moveTo(W * 0.78, H * 0.6);
+      c.quadraticCurveTo(W * 0.9, H * 0.5, W * 0.86, H * 0.66);
+      stroke(c, 2.4, lit(4) ? '#F0C27A' : '#6A5344');
+      if (lit(4)) {
+        c.beginPath();
+        c.ellipse(W * 0.7, H * 0.64, W * 0.06, H * 0.03, 0, 0, Math.PI * 2);
+        fill(c, '#8E44D0');
+      }
+      c.beginPath();
+      c.ellipse(W * 0.42, H * 0.74, 14, 7, 0, 0, Math.PI);
+      shape(c, lit(5) ? '#C5CED6' : '#5C564E', 1.4);
+      c.fillStyle = lit(6) ? '#8E3A5A' : '#4A3040';
+      c.fillRect(W * 0.5, H * 0.68, 24, 16);
+      jar(c, W * 0.6, H * 0.78, 1.15, '#7ED0E0', lit(7));
+      jar(c, W * 0.78, H * 0.78, 1.05, '#F06292', lit(3));
+      if (lit(8)) {
+        circle(c, W * 0.76, H * 0.22, 10);
+        fill(c, 'rgba(244, 240, 216, 0.35)');
+      }
+    } else {
+      shelf(c, W * 0.1, H * 0.62, W * 0.36);
+      jar(c, W * 0.16, H * 0.62, 1.2, '#1E6FE0', lit(1));
+      jar(c, W * 0.26, H * 0.62, 1.2, '#8E44D0', lit(1));
+      jar(c, W * 0.36, H * 0.62, 1.2, '#F06292', lit(1));
+      c.strokeStyle = lit(2) ? '#E0B06A' : '#5A4638';
+      c.lineWidth = 2.2;
+      for (let i = 0; i < 4; i++) {
+        c.beginPath();
+        c.moveTo(W * 0.62, H * (0.78 - i * 0.07));
+        c.lineTo(W * 0.88, H * (0.74 - i * 0.07));
+        c.stroke();
+      }
+      c.save();
+      c.translate(W * 0.52, H * 0.7);
+      c.rotate(-0.55);
+      c.fillStyle = lit(3) ? '#E0B06A' : '#5A4638';
+      c.fillRect(-3, -26, 6, 26);
+      c.restore();
+      for (let i = 0; i < 5; i++) {
+        circle(c, W * 0.22 + i * 12, H * 0.86, 2.6);
+        fill(c, lit(4) ? '#7ED0E0' : '#3A3450');
+      }
+      c.fillStyle = lit(5) ? '#8A5A32' : '#3A2A28';
+      c.fillRect(W * 0.68, H * 0.5, W * 0.2, H * 0.18);
+      c.beginPath();
+      c.ellipse(W * 0.78, H * 0.84, 13, 6, 0, 0, Math.PI * 2);
+      shape(c, lit(6) ? '#C08C5A' : '#4A3A30', 1.3);
+      c.beginPath();
+      c.ellipse(W * 0.4, H * 0.76, 16, 11, 0, 0, Math.PI * 2);
+      shape(c, lit(7) ? '#4A5560' : '#2A3038', 1.5);
+      if (lit(7)) {
+        c.beginPath();
+        c.ellipse(W * 0.4, H * 0.72, 11, 3.5, 0, 0, Math.PI * 2);
+        fill(c, '#8E44D0');
+      }
+      circle(c, W * 0.5, H * 0.34, 11);
+      shape(c, lit(8) ? radial(c, W * 0.48, H * 0.32, 11, '#FFFFFF', '#C9D6FF', '#8EB6FF') : '#3A4460', 1.4);
     }
   });
 }
 
-function hearth(c: Ctx, x: number, y: number): void {
-  c.fillStyle = '#3A2A28';
-  c.fillRect(x - 18, y - 16, 36, 20);
-  c.beginPath();
-  c.moveTo(x - 8, y);
-  c.quadraticCurveTo(x, y - 22, x + 8, y);
-  fill(c, '#FF8A3A');
-  circle(c, x, y - 8, 10);
-  fill(c, 'rgba(255, 180, 80, 0.25)');
-}
-
-function lanterns(c: Ctx, w: number, y: number): void {
-  c.beginPath();
-  c.moveTo(24, y);
-  c.quadraticCurveTo(w / 2, y + 14, w - 24, y);
-  stroke(c, 1.6, '#E0A15A');
-  for (let i = 0; i < 5; i++) {
-    const x = 40 + ((w - 80) * i) / 4;
-    const ly = y + Math.sin((i / 4) * Math.PI) * 10;
-    c.fillStyle = '#FFD45A';
-    c.beginPath();
-    c.roundRect(x - 5, ly, 10, 12, 3);
-    c.fill();
-    circle(c, x, ly + 6, 9);
-    fill(c, 'rgba(255, 212, 90, 0.2)');
-  }
-}
-
-function shelf(c: Ctx, x: number, y: number): void {
-  c.fillStyle = '#8A5A32';
-  c.fillRect(x - 36, y, 72, 6);
-  vial(c, x - 18, y, '#E53935');
-  vial(c, x, y, '#1E88E5');
-  vial(c, x + 18, y, '#8E44D0');
-}
-
-function alembic(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.ellipse(x, y - 8, 16, 12, 0, 0, Math.PI * 2);
-  shape(c, '#C9844A', 1.8);
-  c.beginPath();
-  c.moveTo(x + 10, y - 16);
-  c.quadraticCurveTo(x + 28, y - 28, x + 22, y - 8);
-  stroke(c, 3, '#E0A15A');
-  circle(c, x - 4, y - 10, 4);
-  fill(c, '#8E44D0');
-}
-
-function mortar(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.ellipse(x, y, 14, 8, 0, 0, Math.PI);
-  shape(c, '#8A93A0', 1.6);
-  c.beginPath();
-  c.moveTo(x + 6, y - 16);
-  c.lineTo(x + 12, y - 2);
-  stroke(c, 3, '#C9B48A');
-}
-
-function book(c: Ctx, x: number, y: number): void {
-  c.fillStyle = '#6B2E4A';
-  c.beginPath();
-  c.roundRect(x - 14, y - 10, 28, 18, 2);
-  c.fill();
-  c.fillStyle = '#F3E2C4';
-  c.fillRect(x - 10, y - 6, 20, 10);
-}
-
-function crystals(c: Ctx, x: number, y: number): void {
-  for (const [dx, h, color] of [
-    [-10, 16, '#7ED0E0'],
-    [2, 22, '#C9A0FF'],
-    [12, 14, '#F6C51A'],
-  ] as const) {
-    c.beginPath();
-    c.moveTo(x + dx, y - h);
-    c.lineTo(x + dx + 6, y);
-    c.lineTo(x + dx - 6, y);
-    c.closePath();
-    shape(c, color, 1.3);
-  }
-}
-
-function moonWindow(c: Ctx, x: number, y: number): void {
-  circle(c, x, y, 22);
-  shape(c, '#2A1848', 2);
-  circle(c, x + 4, y - 2, 10);
-  fill(c, '#FFE7B0');
-}
-
-function orbs(c: Ctx, x: number, y: number): void {
-  for (const [dx, color] of [
-    [-16, '#1E88E5'],
-    [0, '#8E44D0'],
-    [16, '#F06292'],
-  ] as const) {
-    circle(c, x + dx, y, 9);
-    shape(c, radial(c, x + dx - 2, y - 2, 9, '#FFFFFF', color, color), 1.4);
-  }
-}
-
-function stair(c: Ctx, x: number, y: number): void {
-  c.strokeStyle = '#C9844A';
-  c.lineWidth = 3;
-  for (let i = 0; i < 5; i++) {
-    c.beginPath();
-    c.moveTo(x - 16, y - i * 8);
-    c.lineTo(x + 16, y - i * 8 - 4);
-    c.stroke();
-  }
-}
-
-function telescope(c: Ctx, x: number, y: number): void {
-  c.save();
-  c.translate(x, y);
-  c.rotate(-0.6);
-  c.fillStyle = '#C9844A';
-  c.fillRect(-4, -28, 8, 28);
-  c.restore();
-  c.beginPath();
-  c.moveTo(x - 8, y);
-  c.lineTo(x, y - 10);
-  c.lineTo(x + 8, y);
-  stroke(c, 2, '#8A4B2A');
-}
-
-function runes(c: Ctx, x: number, y: number): void {
-  for (let i = 0; i < 5; i++) {
-    const a = (Math.PI * 2 * i) / 5;
-    circle(c, x + Math.cos(a) * 22, y + Math.sin(a) * 8, 3);
-    fill(c, '#7ED0E0');
-  }
-}
-
-function cabinet(c: Ctx, x: number, y: number): void {
-  c.fillStyle = '#6E4629';
-  c.fillRect(x - 16, y - 28, 32, 36);
-  c.strokeStyle = '#E0A15A';
-  c.lineWidth = 1.5;
-  c.strokeRect(x - 16, y - 28, 32, 36);
-  vial(c, x - 6, y - 8, '#43A047');
-  vial(c, x + 6, y - 8, '#F6C51A');
-}
-
-function nest(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.ellipse(x, y, 16, 8, 0, 0, Math.PI * 2);
-  shape(c, '#8A5A32', 1.5);
-  circle(c, x, y - 6, 5);
-  fill(c, '#F3E2C4');
-}
-
-function cauldron(c: Ctx, x: number, y: number): void {
-  c.beginPath();
-  c.ellipse(x, y - 8, 16, 12, 0, 0, Math.PI * 2);
-  shape(c, '#3A4450', 1.8);
-  c.beginPath();
-  c.ellipse(x, y - 14, 12, 4, 0, 0, Math.PI * 2);
-  fill(c, '#8E44D0');
-  circle(c, x - 4, y - 22, 2);
-  fill(c, 'rgba(180,140,255,0.7)');
-}
-
-function moonstone(c: Ctx, x: number, y: number): void {
-  circle(c, x, y, 14);
-  shape(c, radial(c, x - 3, y - 3, 14, '#FFFFFF', '#C9D6FF', '#8EB6FF'), 1.6);
-  circle(c, x, y, 22);
-  fill(c, 'rgba(180, 200, 255, 0.12)');
-}
-
 export function logoMark(size: number): Texture {
-  return paint(`logo:${size}`, size, size, (c) => {
-    c.translate(size / 2, size * 0.58);
-    const s = size / 96;
-    c.scale(s, s);
-    circle(c, 0, -28, 22);
-    fill(c, 'rgba(255, 226, 160, 0.25)');
-    circle(c, 4, -32, 12);
-    fill(c, '#FFE7B0');
+  return paint(`logo3:${size}`, size, size, (c) => {
+    const cx = size / 2;
+    const cy = size * 0.58;
+    circle(c, cx + size * 0.16, size * 0.22, size * 0.16);
+    fill(c, 'rgba(186, 214, 255, 0.28)');
+    circle(c, cx + size * 0.18, size * 0.2, size * 0.09);
+    fill(c, '#F4F0D8');
     c.beginPath();
-    c.ellipse(0, 8, 18, 14, 0, 0, Math.PI * 2);
-    shape(c, '#C9844A', 2.2);
+    c.ellipse(cx, cy, size * 0.22, size * 0.16, 0, 0, Math.PI * 2);
+    shape(c, '#E0B06A', Math.max(1.5, size * 0.025));
     c.beginPath();
-    c.moveTo(12, -2);
-    c.quadraticCurveTo(28, -16, 22, 4);
-    stroke(c, 3.2, '#E0A15A');
+    c.moveTo(cx + size * 0.16, cy - size * 0.08);
+    c.quadraticCurveTo(cx + size * 0.34, cy - size * 0.22, cx + size * 0.26, cy);
+    stroke(c, Math.max(2, size * 0.035), '#F0C27A');
     c.beginPath();
-    c.ellipse(0, 4, 12, 6, 0, 0, Math.PI * 2);
+    c.ellipse(cx, cy - size * 0.02, size * 0.13, size * 0.05, 0, 0, Math.PI * 2);
     fill(c, '#8E44D0');
-    circle(c, -4, -6, 2.2);
-    fill(c, 'rgba(220, 190, 255, 0.9)');
+    jar(c, cx - size * 0.28, cy + size * 0.16, size / 70, '#F06292', true);
+    jar(c, cx + size * 0.3, cy + size * 0.18, size / 78, '#1E6FE0', true);
   });
 }

@@ -52,7 +52,8 @@ import { audio } from './services/audio';
 import { getLang, localized, setLang, t } from './ui/i18n';
 import { Button, dimmer, iconButton, label, panel } from './ui/widgets/ui';
 import { Animator, ease, timings } from './view/animations';
-import { backdropTexture, logoMark, zoneTexture } from './view/art/backdrop';
+import { logoMark, zoneTexture } from './view/art/backdrop';
+import { LabBackdrop } from './view/lab-backdrop';
 import { UI, toNumber } from './view/art/colors';
 import { familiarTexture } from './view/art/familiars';
 import { chestTexture, handTexture, icons } from './view/art/icons';
@@ -101,7 +102,7 @@ export class Game {
   private readonly overlay = new Container();
   private readonly anim = new Animator();
   private particles = new Particles();
-  private backdrop = new Sprite();
+  private backdrop = new LabBackdrop();
   private frame: Frame = frameFor(375, 667);
   private adapter!: PlatformAdapter;
   private analytics!: Analytics;
@@ -213,10 +214,7 @@ export class Game {
   private layout(): void {
     this.frame = frameFor(window.innerWidth, window.innerHeight);
     const { scale, x, outerW, outerH } = this.frame;
-    this.backdrop.texture = backdropTexture(window.innerWidth, window.innerHeight);
-    this.backdrop.width = window.innerWidth;
-    this.backdrop.height = window.innerHeight;
-    this.backdrop.position.set(0, 0);
+    this.backdrop.layout(window.innerWidth, window.innerHeight);
     this.ambient.layout(window.innerWidth, window.innerHeight);
     void outerW;
     void outerH;
@@ -235,6 +233,7 @@ export class Game {
     this.board?.update(dt, this.time);
     this.greenhouse?.update(this.time);
     this.ambient.update(dt / 1000, this.time);
+    this.backdrop.update(this.time);
     if (this.hand) this.hand.y = (this.handBaseY ?? 0) + Math.sin(this.time * 4) * 6;
   }
 
@@ -307,19 +306,24 @@ export class Game {
     this.clearUi();
     const { w, h } = this.frame;
     const zone = isZoneOpen(this.save, 1) ? 1 : 0;
-    const art = new Sprite(zoneTexture(zone, this.save.meta[zone] ?? 0, 340, 250));
+    const logo = new Sprite(logoMark(72));
+    logo.anchor.set(0.5);
+    logo.position.set(w / 2, 42);
+    logo.width = 84;
+    logo.height = 84;
+    const title = label(t('title'), 26, UI.panel);
+    title.position.set(w / 2, 104);
+    this.ui.addChild(logo, title);
+    this.ui.addChild(this.statChip(w / 2 - 70, 140, String(this.save.seeds), true));
+    this.ui.addChild(this.statChip(w / 2 + 70, 140, t('streak', { n: this.save.streak }), false));
+
+    const artTop = 164;
+    const artBottom = h - 196;
+    const artH = Math.max(180, artBottom - artTop);
+    const art = new Sprite(zoneTexture(zone, this.save.meta[zone] ?? 0, 340, Math.round(artH)));
     art.anchor.set(0.5);
-    art.position.set(w / 2, 168);
+    art.position.set(w / 2, artTop + artH / 2);
     this.ui.addChild(art);
-
-    const title = label(t('title'), 28, UI.panel);
-    title.position.set(w / 2, 36);
-    this.ui.addChild(title);
-    this.ui.addChild(this.seedChip(w / 2, 68));
-
-    const streak = label(t('streak', { n: this.save.streak }), 16, UI.seed);
-    streak.position.set(w / 2, 96);
-    this.ui.addChild(streak);
 
     const play = new Button(t('play', { n: Math.min(this.save.level, LAST_LEVEL) }), () =>
       this.startLevel(getLevel(this.save.level), false),
@@ -354,14 +358,26 @@ export class Game {
   }
 
   private seedChip(x: number, y: number): Container {
+    return this.statChip(x, y, String(this.save.seeds), true);
+  }
+
+  private statChip(x: number, y: number, text: string, sparks: boolean): Container {
     const root = new Container();
-    const icon = new Sprite(seedTexture(22));
-    icon.anchor.set(0.5);
-    const text = label(String(this.save.seeds), 20, UI.panel);
-    text.anchor.set(0, 0.5);
-    text.position.set(16, 0);
-    root.addChild(icon, text);
-    root.position.set(x - 16, y);
+    const bg = new Graphics();
+    const width = sparks ? 78 : 118;
+    bg.roundRect(-width / 2, -16, width, 32, 16).fill({ color: 0x1a1224, alpha: 0.72 });
+    bg.roundRect(-width / 2, -16, width, 32, 16).stroke({ width: 2, color: 0xe0a15a, alpha: 0.8 });
+    root.addChild(bg);
+    if (sparks) {
+      const icon = new Sprite(seedTexture(20));
+      icon.anchor.set(0.5);
+      icon.position.set(-width / 2 + 18, 0);
+      root.addChild(icon);
+    }
+    const caption = label(text, sparks ? 18 : 14, UI.panel, '800');
+    caption.position.set(sparks ? 8 : 0, 0);
+    root.addChild(caption);
+    root.position.set(x, y);
     return root;
   }
 
@@ -370,22 +386,28 @@ export class Game {
     this.clearUi();
     const { w, h } = this.frame;
     const title = label(t('greenhouse'), 28, UI.panel);
-    title.position.set(w / 2, 36);
-    this.ui.addChild(title, this.seedChip(w / 2, 68));
+    title.position.set(w / 2, 32);
+    this.ui.addChild(title, this.seedChip(w / 2, 64));
 
     ZONES.forEach((zone, i) => {
       const open = isZoneOpen(this.save, i);
-      const card = new Sprite(zoneTexture(i, open ? (this.save.meta[i] ?? 0) : 0, 168, 150));
+      const steps = open ? (this.save.meta[i] ?? 0) : 0;
+      const card = new Sprite(zoneTexture(i, steps, 168, 168));
       card.anchor.set(0.5);
       card.position.set(w / 2 + (i === 0 ? -86 : 86), 168);
-      card.alpha = open ? 1 : 0.45;
+      card.alpha = open ? 1 : 0.7;
       this.ui.addChild(card);
-      const name = label(localized(zone.nameRu, zone.nameEn), 15, UI.panel);
-      name.position.set(card.x, 252);
+      const name = label(localized(zone.nameRu, zone.nameEn), 14, UI.panel);
+      name.position.set(card.x, 262);
       this.ui.addChild(name);
+      const dots = new Graphics();
+      for (let s = 0; s < 8; s++) {
+        dots.circle(card.x - 28 + s * 8, 280, 2.6).fill(s < steps ? 0xffd45a : 0x5a4638);
+      }
+      this.ui.addChild(dots);
       if (!open) {
-        const lock = label(t('zoneLocked'), 12, UI.seed, '700');
-        lock.position.set(card.x, 272);
+        const lock = label(t('zoneLocked'), 11, UI.seed, '700');
+        lock.position.set(card.x, 296);
         this.ui.addChild(lock);
       }
     });
@@ -398,7 +420,7 @@ export class Game {
       16,
       UI.panel,
     );
-    info.position.set(w / 2, 300);
+    info.position.set(w / 2, 322);
     this.ui.addChild(info);
 
     if (next) {
@@ -407,7 +429,7 @@ export class Game {
         () => this.grow(),
         { fill: canBuyStep(this.save) ? UI.primary : UI.panelShade },
       );
-      grow.position.set(w / 2, 352);
+      grow.position.set(w / 2, 372);
       this.ui.addChild(grow);
     }
 
@@ -416,7 +438,7 @@ export class Game {
       const pic = new Sprite(familiarTexture(fam.id, 56));
       pic.anchor.set(0.5);
       pic.alpha = owned ? 1 : 0.28;
-      pic.position.set(48 + i * 70, 430);
+      pic.position.set(48 + i * 70, 460);
       this.ui.addChild(pic);
       if (owned) {
         pic.eventMode = 'static';
