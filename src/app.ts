@@ -1232,6 +1232,7 @@ export class Game {
     const api = {
       getState: () => ({
         screen: this.screen,
+        lang: getLang(),
         level: this.play?.level.id ?? this.save.level,
         saveLevel: this.save.level,
         seeds: this.save.seeds,

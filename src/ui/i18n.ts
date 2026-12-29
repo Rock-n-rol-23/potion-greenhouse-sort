@@ -9,6 +9,7 @@ let current: Lang = 'ru';
 
 export function setLang(lang: Lang): void {
   current = lang;
+  if (typeof document !== 'undefined') document.documentElement.lang = lang;
 }
 
 export function getLang(): Lang {

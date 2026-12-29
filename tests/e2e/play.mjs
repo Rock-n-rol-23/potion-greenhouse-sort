@@ -48,7 +48,7 @@ const browser = await chromium.launch({
 });
 
 async function open(viewport, query = '') {
-  const page = await browser.newPage({ viewport, deviceScaleFactor: 1 });
+  const page = await browser.newPage({ viewport, deviceScaleFactor: 1, locale: 'ru-RU' });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.stack || String(e)));
   page.on('console', (m) => {
@@ -87,6 +87,7 @@ async function runViewport(name, viewport) {
   const { page, errors } = await open(viewport);
   const start = await page.evaluate(() => window.__pgs.getState());
   check(start.screen === 'level' && start.level === 1, `${name}: first launch opens level 1`);
+  check(start.lang === 'ru', `${name}: ru locale opens the game in Russian`);
   await noScroll(page, `${name} level 1`);
   await page.screenshot({ path: `${OUT}/${name}-level.png` });
 

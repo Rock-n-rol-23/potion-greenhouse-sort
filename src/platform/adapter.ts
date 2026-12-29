@@ -19,9 +19,15 @@ export interface PlatformAdapter {
   forcedMute?: boolean;
 }
 
+/** Russian when the browser locale is ru or ru-*; otherwise English. */
+export function langFromLocales(locales: readonly (string | undefined | null)[]): Lang {
+  const primary = locales.find((item) => !!item);
+  if (!primary) return 'ru';
+  return primary.toLowerCase().startsWith('ru') ? 'ru' : 'en';
+}
+
 export function browserLang(): Lang {
-  const lang = (navigator.language || 'en').toLowerCase();
-  return lang.startsWith('ru') ? 'ru' : 'en';
+  return langFromLocales([...(navigator.languages ?? []), navigator.language]);
 }
 
 export function loadScript(src: string): Promise<void> {
