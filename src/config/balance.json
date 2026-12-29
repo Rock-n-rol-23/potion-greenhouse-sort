@@ -1,0 +1,14 @@
+{
+  "startBoosters": { "undo": 3, "hint": 2, "extraFlask": 1 },
+  "boosterCostSeeds": { "undo": 2, "hint": 3, "extraFlask": 5 },
+  "seedsPerWin": { "tutorial": 1, "easy": 1, "medium": 1, "hard": 2, "superhard": 3 },
+  "noBoosterBonus": 1,
+  "extraFlaskMaxPerLevel": 2,
+  "shuffleMaxPerLevel": 1,
+  "chestEveryLevels": 5,
+  "chest": { "seeds": 2, "boosters": ["undo", "hint", "undo", "extraFlask"] },
+  "dailyFromLevel": 10,
+  "dailySeeds": 5,
+  "homeFromLevel": 4,
+  "symbolsFromColors": 9
+}
