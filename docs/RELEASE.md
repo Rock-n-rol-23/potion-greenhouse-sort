@@ -1,6 +1,6 @@
 # Луновар 1.2 · Площадки и комплект для публикации
 
-Веб-релиз 1.2 от 29 декабря 2026 года. [Открыть Луновар](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/?v=1.2 · [Отчёт по 54 требованиям](../QA.md) · [Сборки и медиаматериалы](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888)
+Веб-релиз 1.2 от 29 декабря 2026 года. [Открыть Луновар](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/?v=1.2) · [Отчёт по 54 требованиям](../QA.md) · [Сборки и медиаматериалы](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888)
 
 [Скачать шесть сборок](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888/artifacts/18165389896) · [Скачать 26 медиаматериалов](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52572039888/artifacts/18166866102)
 
