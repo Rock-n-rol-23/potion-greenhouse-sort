@@ -4,6 +4,7 @@ import { meta } from './meta'
 export interface SaveData {
   version: 1
   level: number // next level, one past the last level after campaign completion
+  endlessLevel?: number
   seeds: number
   boosters: typeof balance.startBoosters
   meta: number
@@ -45,6 +46,8 @@ function decode(input: unknown): SaveData | null {
   const data = input as Partial<Omit<SaveData, 'version'>> & { version?: number }
   if (!count(data.level) || data.level < 1 || data.level > balance.campaignLevels + 1) return null
   if (!count(data.seeds)) return null
+  if (data.endlessLevel !== undefined && (!count(data.endlessLevel)
+      || data.level !== balance.campaignLevels+1 || data.endlessLevel < data.level)) return null
 
   // A v0 checkpoint contained only the campaign cursor and the seed balance.
   if (data.version === 0) {
@@ -67,7 +70,7 @@ function decode(input: unknown): SaveData | null {
     || !Array.isArray(data.letters) || !data.letters.every(n => meta.letters.some(l => l.afterLevel === n))
   ) return null
   return {
-    version: 1, level: data.level, seeds: data.seeds, boosters: { ...boosters },
+    version: 1, level: data.level, ...(data.endlessLevel ? {endlessLevel:data.endlessLevel} : {}), seeds: data.seeds, boosters: { ...boosters },
     meta: data.meta, familiars: data.familiars.slice(), letters: data.letters.slice(),
     streak: data.streak, lastVisitDate: data.lastVisitDate, dailyDoneDate: data.dailyDoneDate,
     seen: seen.slice(), settings: { ...settings }, updatedAt: data.updatedAt,
@@ -78,7 +81,8 @@ export function chooseSave(local: unknown, cloud: unknown): SaveData | null {
   const a = decode(local)
   const b = decode(cloud)
   if (!a || !b) return a ?? b
-  if (a.level !== b.level) return a.level > b.level ? a : b
+  const x = a.endlessLevel ?? a.level, y = b.endlessLevel ?? b.level
+  if (x !== y) return x > y ? a : b
   return a.updatedAt >= b.updatedAt ? a : b
 }
 
@@ -92,7 +96,9 @@ export function loadLocal(): SaveData | null {
       if (old?.version === 1 && Array.isArray(old.meta) && old.meta.length === 2
           && old.meta.every((n:unknown) => count(n) && n <= 8) && old.settings) {
         const {lang,music,sound,symbols} = old.settings
-        return decode({...old, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
+        const beyond=count(old.level) && old.level>balance.campaignLevels
+        return decode({...old, level:beyond?balance.campaignLevels+1:old.level,
+          endlessLevel:beyond?old.level:undefined, meta:old.meta[0]+old.meta[1],seen:old.seenMechanics ?? [],
           settings:{lang:lang ?? 'ru',languageChosen:lang==='ru'||lang==='en',music,sound,symbols}})
       }
       return decode(old)

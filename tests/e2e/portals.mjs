@@ -31,7 +31,7 @@ try{
         }
         if(name==='yandex') window.YaGames={init:async()=>({
           environment:{i18n:{lang:'ru'}},
-          adv:{showRewardedVideo:({callbacks})=>callbacks.onError()},
+          adv:{showRewardedVideo:({callbacks})=>{log.push('unavailable');callbacks.onError()} },
           features:{LoadingAPI:{ready:record('ready')},GameplayAPI:{start:record('start'),stop:record('stop')}},
           getPlayer:async()=>({getData:()=>({}),setData:record('save')})
         })}
@@ -41,7 +41,7 @@ try{
           init:record('init'),user:{systemInfo:{locale:'ru-RU'}},
           data:{getItem:()=>null,setItem:record('save')},
           game:{...basic,loadingStart:record('load'),loadingStop:record('ready')},
-          ad:{requestAd:(type,cb)=>cb.adError({code:'adsDisabled'})}
+          ad:{requestAd:(type,cb)=>{log.push('unavailable');cb.adError({code:'adsDisabled'})}}
         }}
       },name)
       const english=name==='poki'||name==='itch'
@@ -68,6 +68,13 @@ try{
       if(name!=='poki'&&!name.startsWith('crazygames')){
         const save=await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v1')))
         assert.equal(save.level,2)
+      }
+      if(name==='yandex'||name==='crazygames-full'){
+        // The ad provider rejects the request. A player must still be able
+        // to advance, and no bonus can be granted for a failed impression.
+        await page.mouse.click(460,222)
+        await page.waitForFunction(()=>window.calls.includes('unavailable'),null,{timeout:4000})
+        if(name==='yandex')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v1')).seeds),3)
       }
       assert.deepEqual(errors,[])
       console.log(name,await calls())

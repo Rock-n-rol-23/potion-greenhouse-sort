@@ -1,5 +1,6 @@
 {
   "campaignLevels": 72,
+  "endlessTemplates": 40,
   "startSeeds": 0,
   "startBoosters": { "undo": 3, "hint": 2, "extraFlask": 1 },
   "boosterCostSeeds": { "undo": 2, "hint": 3, "extraFlask": 5 },

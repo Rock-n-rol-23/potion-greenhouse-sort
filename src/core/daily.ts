@@ -43,6 +43,18 @@ export function dailyLevel(levels: Level[], date = today()): Level {
   const pool = levels.filter(l => balance.dailyTemplates.includes(l.id))
   if (!pool.length) throw new Error('No daily templates')
   const base = pool[Math.floor(random() * pool.length)]
+  return remix(base, random, seed)
+}
+
+// Keep the neighbour order of every ice puzzle. A permutation of colours
+// (including seals and curtains) preserves every legal solution.
+export function endlessLevel(levels: Level[], id: number): Level {
+  const pool=levels.slice(-balance.endlessTemplates)
+  const base=pool[(id-levels.length-1)%pool.length]
+  return {...remix(base,rng(id),id),id}
+}
+
+function remix(base: Level, random: () => number, seed: number): Level {
   const colors = [...new Set(base.flasks.flatMap(f => f.layers))]
   const palette = permute(colors, random)
   if (palette.every((c, i) => c === colors[i])) palette.push(palette.shift()!)

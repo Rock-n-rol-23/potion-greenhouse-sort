@@ -241,6 +241,27 @@ describe('Game campaign, daily and ads', () => {
     expect(replay.save.level).toBe(levels.length + 1)
   }, 30000)
 
+  it('continues after the finale without awarding the last campaign chest twice',async()=>{
+    const save=newSave('ru')
+    save.level=levels.length+1
+    save.lastVisitDate=today()
+    const g=new Game(new Local(),save)
+    g.act('endless')
+    for(let n=73;n<=82;n++){
+      expect(g.level.id).toBe(n)
+      finish(g)
+      expect(g.moves).toBe(g.level.solutionLength)
+      expect(g.reward.seeds).toBeGreaterThan(0)
+      expect(g.reward.chest).toBeNull()
+      expect(loadLocal()).toMatchObject({level:73,endlessLevel:n+1})
+      g.act('next')
+      await vi.advanceTimersByTimeAsync(0)
+    }
+    const again=new Game(new Local(),loadLocal()!)
+    again.act('endless')
+    expect(again.level).toEqual(g.level)
+  })
+
   it('persists settings and an acknowledged mechanic while isolating level previews', () => {
     const save = newSave('ru')
     save.level = 8

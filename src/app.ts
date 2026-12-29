@@ -6,7 +6,7 @@ import { unlock } from './core/mechanics'
 import { solve, shuffle } from './core/solver'
 import { balance, buyBooster, grantBooster, useBooster, winCampaign, type Booster, type WinReward } from './core/economy'
 import { grow, meta } from './core/meta'
-import { canDaily, dailyLevel, today, visit, winDaily } from './core/daily'
+import { canDaily, dailyLevel, endlessLevel, today, visit, winDaily } from './core/daily'
 import { Ads, type Placement } from './services/ads'
 import { Analytics } from './services/analytics'
 import { AudioEngine } from './services/audio'
@@ -95,6 +95,8 @@ export class Game {
   tr(ru:string,en:string){return this.save.settings.lang==='ru'?ru:en}
   get busy(){return !!this.pouring||this.pendingWin||this.busyAd||this.hostPaused}
   get atEnd(){return this.save.level>levels.length}
+  get nextBonus(){return this.save.endlessLevel??levels.length+1}
+  get inBonus(){return this.level.id>levels.length&&!this.daily}
   get canExtra(){return this.extra<balance.extraFlaskMaxPerLevel}
   get canUndo(){return this.history.length>0}
   get showStore(){return this.platform.id==='yandex'&&this.ads.demo}
@@ -191,7 +193,15 @@ export class Game {
     const queued=this.queued;this.queued=-1
     if(won(this.board)){
       this.pendingWin=true;this.victory=t;this.sync();this.audio.win()
-      this.reward=this.daily?{seeds:winDaily(this.save,this.daily),chest:null,letter:null}
+      if(this.inBonus){
+        // Keep the completed campaign cursor separate from the repeatable series.
+        this.reward={seeds:0,chest:null,letter:null}
+        if(this.level.id===this.nextBonus&&this.level.id<Number.MAX_SAFE_INTEGER){
+          this.save.endlessLevel=this.level.id+1
+          this.reward.seeds=balance.seedsPerWin[this.level.difficulty]+(this.used.length?0:balance.noBoosterBonus)
+          this.save.seeds+=this.reward.seeds
+        }
+      }else this.reward=this.daily?{seeds:winDaily(this.save,this.daily),chest:null,letter:null}
         :winCampaign(this.save,this.level,this.used.length>0)
       this.persist()
       this.stats.track(this.daily?'daily_complete':'level_complete',{seeds:this.reward.seeds})
@@ -256,10 +266,10 @@ export class Game {
     else this.say('Бонус не получен','No bonus granted')
   }
   private async next(){
-    if(this.daily||this.atEnd){this.go('home');return}
+    if(this.daily||(this.atEnd&&!this.inBonus)){this.go('home');return}
     if(!this.demoNoAds&&await this.ad(()=>this.ads.interstitial(this.level.id)))this.stats.track('interstitial_shown')
     if(this.level.id===3&&!this.preview)this.go('home')
-    else this.start(levels[this.save.level-1])
+    else this.start(this.inBonus?endlessLevel(levels,this.nextBonus):levels[this.save.level-1])
   }
   act(id:string){
     if(id==='close'&&this.screen==='ad'){this.demoDone?.(now()>=this.adEnd);return}
@@ -281,6 +291,7 @@ export class Game {
       case 'restart':this.stats.track('level_restart');this.start(this.level,this.daily);break
       case 'home':this.go('home');break
       case 'settings':this.open('settings');break
+      case 'endless':if(this.atEnd){this.markPlay();this.start(endlessLevel(levels,this.nextBonus))}break
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
       case 'lang':case 'symbols':case 'sound':case 'music':{
         const s=this.save.settings

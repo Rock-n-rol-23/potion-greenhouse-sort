@@ -39,7 +39,10 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.text(coinText,245,16,teal,107,800,-50)
       p.text(growTitle+'  '+s.meta+'/'+meta.steps.length,245,15,teal,142,800,69)
       p.right()
-      p.button('play',g.atEnd?tr('Повторить финал','Replay finale'):tr('Играть  ·  Уровень ','Play  ·  Level ')+s.level,295)
+      if(g.atEnd){
+        p.button('play',tr('Финал ещё раз','Replay finale'),295,'paper',-73,134)
+        p.button('endless',tr('Дальше · ','Next · ')+g.nextBonus,295,'green',73,134)
+      }else p.button('play',tr('Играть  ·  Уровень ','Play  ·  Level ')+s.level,295)
       p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow the garden'):growTitle,355,'gold')
       p.button('streak',streak,414,'paper',-73,134)
       p.button('daily',dailyText,414,'paper',73,134)
@@ -112,7 +115,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
     case 'win':{
       const canDouble=g.canDouble(),extra=g.reward.chest||g.reward.letter
       const height=418+(canDouble?58:0)+(extra?58:0)
-      const p=panel(g.daily?tr('Зелье готово!','Brew complete!'):g.atEnd?tr('Сад расцвёл!','Garden complete!'):tr('Зелье готово!','Potion complete!'),height,285)
+      const p=panel(g.daily?tr('Зелье готово!','Brew complete!'):g.atEnd&&!g.inBonus?tr('Все уровни пройдены!','Campaign complete!'):tr('Зелье готово!','Potion complete!'),height,285)
       for(let i=0;i<12;i++){
         const a=i*tau/12+t*.00025
         star(c,Math.cos(a)*67,137+Math.sin(a)*46,4+Math.sin(t/210+i)*2,'#ea9f27')
@@ -135,7 +138,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
         y+=58
       }
       p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow the garden'):growTitle,y,'blue')
-      y+=58;p.button('next',g.daily||g.atEnd||g.level.id===3?home:tr('Дальше','Next'),y,plainTone)
+      y+=58;p.button('next',g.daily||(g.atEnd&&!g.inBonus)||g.level.id===3?home:tr('Дальше','Next'),y,plainTone)
       if(canDouble){y+=58;p.button('double',adLabel+'  ·  +'+priceLabel(g.reward.seeds),y,adTone)}
       p.end()
       if(elapsed<motion.fly){

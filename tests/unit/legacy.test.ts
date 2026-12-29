@@ -20,3 +20,8 @@ it.each([false,true])('imports a v1 checkpoint from the other public URL exactly
   expect(loadLocal()).toEqual(save)
 })
 
+it('imports an endless checkpoint without resetting the campaign or overwriting the old key',()=>{
+  const legacy={...newSave('en'),level:86,meta:[8,8],seeds:85}
+  vi.stubGlobal('localStorage',{getItem:(key:string)=>key==='pgs_save_v1'?JSON.stringify(legacy):null})
+  expect(loadLocal()).toMatchObject({level:73,endlessLevel:86,meta:16,seeds:85})
+})

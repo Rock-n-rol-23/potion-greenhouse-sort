@@ -28,6 +28,13 @@ if(!save.settings.languageChosen)save.settings.lang=isRussianPreview?'ru':detect
 if(request==='ru'||request==='en'){
   save.settings.lang=request
   save.settings.languageChosen=true
+  // A shared language link applies once. Switching inside the game then
+  // survives a refresh even when the first visit included a locale parameter.
+  if(!preview){
+    const target=new URL(location.href)
+    target.searchParams.delete('lang')
+    try{history.replaceState(history.state,'',target)}catch{/* sandboxed frame */}
+  }
 }
 if(preview)save.level=selected
 const game=new Game(platform,save,preview)
