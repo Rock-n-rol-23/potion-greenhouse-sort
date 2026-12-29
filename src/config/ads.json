@@ -1,0 +1,9 @@
+{
+  "interstitialMinLevel": 6,
+  "interstitialMinSessionSec": 180,
+  "interstitialCooldownSec": 120,
+  "interstitialAfterRewardedSec": 60,
+  "platformDecidesCooldown": ["poki"],
+  "rewardedLimits": { "extraFlaskPerLevel": 2, "boosterPerSessionPerType": 3 },
+  "demoAdSeconds": 3
+}
