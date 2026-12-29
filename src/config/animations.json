@@ -1,0 +1,23 @@
+{
+  "select": 120,
+  "pourFly": 160,
+  "pourFlow": 90,
+  "pourFlowPerLayer": 60,
+  "pourReturn": 130,
+  "pourMaxTiltDeg": 75,
+  "tapIgnoreWindow": 150,
+  "invalid": 120,
+  "reveal": 200,
+  "corkDrop": 200,
+  "corkSparks": 250,
+  "essenceFly": 260,
+  "bloomStem": 400,
+  "bloomFlower": 400,
+  "victoryWave": 1500,
+  "winScreen": 300,
+  "seedsFly": 600,
+  "metaStep": 900,
+  "screenFade": 180,
+  "modalOpen": 220,
+  "modalClose": 140
+}
