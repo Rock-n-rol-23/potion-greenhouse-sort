@@ -1,3 +1,4 @@
+import type {PotionLights} from './particles'
 import type {Game} from '../app'
 import type {Buttons} from './layout'
 import {clamp,glow,ink,label,oval,path,palette,rect,star,tau,vertical,type Ctx} from './paint'
@@ -33,7 +34,7 @@ function traceCombo(c:Ctx,nodes:Node[],age:number){
   for(const {x,y} of nodes)sparkles(c,x,y,(age-motion.comboLine)/motion.spark)
 }
 
-function number(c:Ctx,node:Node,ordinal:number,g:Game,t:number,top:number,bottom:number,spacing:number){
+function number(c:Ctx,node:Node,ordinal:number,g:Game,t:number,top:number,bottom:number,spacing:number,lights?:PotionLights){
   const broken=g.comboBroken
   const active=!broken&&ordinal===g.comboCount
   const checked=ordinal<g.comboCount
@@ -42,11 +43,12 @@ function number(c:Ctx,node:Node,ordinal:number,g:Game,t:number,top:number,bottom
   // Side by side on a short row, diagonally above or below where space allows.
   const side=node.y>(top+bottom)/2?-1:1
   const reach=node.r+r
-  const offset=Math.min(spacing*.42,reach,node.r*.62+Math.max(0,71-(bottom-top))*.32)
+  const offset=Math.min(spacing*.42,Math.max(4,spacing-reach-2),reach,node.r*.62+Math.max(0,71-(bottom-top))*.32)
   const x=node.x+offset
   const y=clamp(node.y+side*Math.sqrt(reach*reach-offset*offset),top+r,bottom-r)
   c.save();c.translate(x,y)
   if(broken)c.globalAlpha*=1-.41*clamp((t-g.comboChangedAt)/motion.shake)
+  if(active)lights?.mark(x,y,r)
   if(active)glow(c,0,0,r*2.4,'#ffe68e99')
   const frame=broken?'#b0a5c4':checked?'#bcffdf':active?'#fff5b4':'#c5dbfa'
   const fill=broken?'#302a48':checked?'#157664':active?vertical(c,-r,r*2,'#fff9cb','#ffdb61','#fd991d'):'#27315a'
@@ -57,7 +59,7 @@ function number(c:Ctx,node:Node,ordinal:number,g:Game,t:number,top:number,bottom
   c.restore()
 }
 
-export function drawRoute(c:Ctx,g:Game,t:number,nodes:Node[],top:number,bottom:number){
+export function drawRoute(c:Ctx,g:Game,t:number,nodes:Node[],top:number,bottom:number,lights?:PotionLights){
   const targets=g.comboTargets.map(id=>nodes[g.colors.indexOf(id)])
   if(g.comboComplete&&targets.length)traceCombo(c,targets,t-g.comboChangedAt)
   for(let i=0;i<g.colors.length;i++){
@@ -69,7 +71,7 @@ export function drawRoute(c:Ctx,g:Game,t:number,nodes:Node[],top:number,bottom:n
     if(done)sparkles(c,x,y,elapsed/motion.ignite)
   }
   const spacing=nodes.length>1?nodes[1].x-nodes[0].x:0
-  targets.forEach((node,i)=>number(c,node,i,g,t,top,bottom,spacing))
+  targets.forEach((node,i)=>number(c,node,i,g,t,top,bottom,spacing,lights))
 }
 
 function message(c:Ctx,g:Game,text:string,x:number,y:number,w:number,h:number,skip:boolean,btn:Buttons,feedback:boolean){
@@ -103,7 +105,7 @@ function message(c:Ctx,g:Game,text:string,x:number,y:number,w:number,h:number,sk
   }
 }
 
-export function comboStatus(c:Ctx,g:Game,w:number,h:number,t:number,bottom:number,btn:Buttons){
+export function comboStatus(c:Ctx,g:Game,w:number,h:number,t:number,bottom:number,btn:Buttons,lights?:PotionLights){
   const rail=h<520&&w>=480,top=h<590?59:74
   const cx=(w-(rail?88:0))/2,sw=Math.min(528,cx*2-18)
   const left=cx-sw/2,right=cx+sw/2,room=bottom-top
@@ -135,7 +137,7 @@ export function comboStatus(c:Ctx,g:Game,w:number,h:number,t:number,bottom:numbe
     const dx=Math.min(73,(stop-start)/count)
     const xs=g.colors.map((_,i)=>(start+stop)/2+dx*(i-(count-1)/2))
     const nodes=skyRoute(c,xs,end,h,Math.min(dx/50,height/98),top)
-    drawRoute(c,g,t,nodes,top,end)
+    drawRoute(c,g,t,nodes,top,end,lights)
     if(g.comboTargets.length)btn.comboRule={x:(start+stop)/2,y:mid,w:stop-start,h:Math.max(40,height)}
     if(sideNotice)start=stop+8
   }

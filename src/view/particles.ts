@@ -51,3 +51,44 @@ export class Fireflies extends Container {
     }
   }
 }
+
+/** Tiny foreground effects share the Pixi ticker. Idle frames only move
+ * these pooled shapes, never repaint or upload the board texture. */
+export class PotionLights extends Container {
+  private pool: {spark:Graphics,phase:number,size:number}[]=[]
+  private used=0
+  private pulse=new Graphics().circle(0,0,1).stroke({width:.14,color:0xffea86})
+  constructor(){super();this.addChild(this.pulse)}
+  reset(){
+    this.pulse.visible=false
+    for(let i=0;i<this.used;i++)this.pool[i].spark.visible=false
+    this.used=0
+  }
+  mark(x:number,y:number,r:number){
+    this.pulse.visible=true
+    this.pulse.position.set(x,y)
+    this.pulse.scale.set(r+1)
+  }
+  place(x:number,y:number,w:number,h:number,top:number){
+    for(let j=0;j<3;j++){
+      if(this.used===this.pool.length){
+        const spark=new Graphics().poly([0,-1,.2,-.19,1,0,.2,.19,0,1,-.2,.19,-1,0,-.2,-.19]).fill(0xffffe0)
+        this.addChild(spark)
+        this.pool.push({spark,phase:0,size:0})
+      }
+      const p=this.pool[this.used++]
+      p.phase=x*.05+y*.08+j*2.19
+      p.size=Math.min(w/50,h/160)*(j===0?4.5:3.6)
+      p.spark.visible=true
+      p.spark.position.set(x+(j===1?-12:j===0?10:13)*w/50,y+(top+7+j*7.5)*h/160)
+    }
+  }
+  tick(t:number){
+    if(this.pulse.visible)this.pulse.alpha=.5+.5*Math.sin(t/270)
+    for(let i=0;i<this.used;i++){
+      const p=this.pool[i],strength=.5+.5*Math.sin(t/610+p.phase)
+      p.spark.scale.set(p.size*(.3+.7*strength))
+      p.spark.alpha=.28+.72*strength
+    }
+  }
+}

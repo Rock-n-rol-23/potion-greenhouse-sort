@@ -6,16 +6,20 @@ import type {Game} from '../../src/app'
 import type {Ctx} from '../../src/view/paint'
 import motion from '../../src/config/motion.json'
 
-it.each([[375,667],[620,900],[620,375],[480,320],[320,480]])(
+it.each([[375,667],[390,844],[620,900],[620,390],[620,375],[480,320],[320,480]])(
   'keeps both hint markers tappable through selection at %i×%i', (w,h)=>{
     for(const [n,from,to] of [
-      [2,0,1],[3,2,0],[6,0,5],[7,0,4],[11,7,4],[12,0,6],[12,11,5],
+      [2,0,1],[3,2,0],[6,0,5],[7,0,4],[7,4,6],[11,7,4],[12,0,6],[12,11,5],
       [13,0,12],[13,9,4],[14,13,4],[15,2,12],[15,13,1]
     ]){
       const {spots,hits,guideBottom,tools}=layout(w,h,n,Math.min(n-1,10))
       const move={from,to},buttons:Buttons={}
       guideHits(buttons,hits,move,guidePlan(spots,move,guideBottom,0))
       hits.forEach((hit,i)=>buttons['flask'+i]??=hit)
+      const all=Object.values(buttons)
+      for(const [i,a] of all.entries())for(const b of all.slice(i+1)){
+        expect(Math.abs(a.x-b.x)>=(a.w+b.w)/2 || Math.abs(a.y-b.y)>=(a.h+b.h)/2).toBe(true)
+      }
       const target=(x:number,y:number)=>Object.keys(buttons).find(id=>{
         const b=buttons[id]
         return Math.abs(b.x-x)<=b.w/2&&Math.abs(b.y-y)<=b.h/2

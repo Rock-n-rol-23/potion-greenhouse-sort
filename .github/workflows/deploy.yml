@@ -34,7 +34,7 @@ jobs:
       fail-fast: false
       matrix:
         lang: [ru, en, pt-BR]
-        sizes: ['375,390', '844,1440']
+        sizes: ['360,375', '390,844', '1440']
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

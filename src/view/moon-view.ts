@@ -30,8 +30,9 @@ export function moonIcon(c:Ctx,x:number,y:number,r:number,phase:MoonPhase){
 
 export function moonText(g:Game){
   const tr=(ru:string,en:string,pt:string)=>g.tr(ru,en,pt)
-  const k=phaseIndex(g.level.moon,g.victory===-Infinity?g.moves:g.moves-1)
-  const elapsed=k%phaseLength,span=phaseLength-elapsed
+  const moves=g.victory===-Infinity?g.moves:g.moves-1
+  const k=moves%(phaseLength*2) // Six icons also show two repeats of the introductory cycle.
+  const elapsed=phaseIndex(g.level.moon,moves)%phaseLength,span=phaseLength-elapsed
   const cycle=g.level.moon?.mode==='cycle'
   const title=g.phase==='full'?tr('Полнолуние','Full moon','Lua cheia'):
     g.phase==='new'?tr('Новолуние','New moon','Lua nova'):tr('Светлая луна','Bright moon','Lua clara')

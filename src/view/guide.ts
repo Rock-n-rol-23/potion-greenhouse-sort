@@ -70,8 +70,8 @@ export function guidePlan(spots:Bounds[], move:Move, guideBottom:number, lift:nu
   return {from,to,points:down?points:points.reverse()}
 }
 
-// Scene resolves hits in insertion order. A lower-row badge can sit on
-// the shelf inside an upper flask's padding. Claim that badge first.
+// A badge may sit on the shelf. Give it the padding below the flask
+// above, without leaving two active controls over the same pixels.
 export function guideHits(btn:Buttons,hits:Bounds[],move:Move,plan:ReturnType<typeof guidePlan>){
   const indices=plan.from.top>plan.to.top?['from','to'] as const:['to','from'] as const
   for(const key of indices){
@@ -80,6 +80,17 @@ export function guideHits(btn:Buttons,hits:Bounds[],move:Move,plan:ReturnType<ty
     const top=Math.max(m.ceiling-1,m.y-m.r-2-(key==='from'?motion.rise:0))
     const bottom=hit.y+hit.h/2
     btn['flask'+i]={x:hit.x,w:hit.w,y:(top+bottom)/2,h:bottom-top}
+  }
+  for(const key of indices){
+    const i=move[key],badge=btn['flask'+i]
+    const limit=badge.y-badge.h/2
+    hits.forEach((hit,j)=>{
+      if(hit.y>=hits[i].y||Math.abs(hit.x-badge.x)>=(hit.w+badge.w)/2)return
+      const id='flask'+j,above=btn[id]??hit
+      if(above.y+above.h/2<=limit)return
+      const top=above.y-above.h/2
+      btn[id]={...above,y:(top+limit-0.5)/2,h:limit-0.5-top}
+    })
   }
 }
 

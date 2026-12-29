@@ -1,7 +1,7 @@
 import {Application,CanvasSource,Graphics,Sprite,Texture} from 'pixi.js'
 import type {Game} from '../app'
 import {scenery} from './night-sky'
-import {Fireflies} from './particles'
+import {Fireflies,PotionLights} from './particles'
 import {board} from './board-view'
 import {drawUI} from '../ui/screens'
 import type {Buttons} from './layout'
@@ -28,6 +28,7 @@ export class Scene{
   private sky=new Surface()
   private lights=new Fireflies()
   private field=new Surface()
+  private sparkle=new PotionLights()
   private shadow=new Graphics()
   private ui=new Surface()
   private chapter=-1
@@ -47,7 +48,7 @@ export class Scene{
   private lastSelection=-1
   private view:Buttons={}
   constructor(private app:Application,private g:Game){
-    app.stage.addChild(this.sky,this.lights,this.field,this.shadow,this.ui)
+    app.stage.addChild(this.sky,this.lights,this.field,this.sparkle,this.shadow,this.ui)
     const canvas=app.canvas as HTMLCanvasElement
     canvas.setAttribute('aria-label',document.title)
     canvas.addEventListener('contextmenu',e=>e.preventDefault())
@@ -89,6 +90,7 @@ export class Scene{
     this.sky.fit(w,h,Math.min(d,1.5))
     this.field.fit(this.width,h,d,this.offset)
     this.ui.fit(this.width,h,d,this.offset)
+    this.sparkle.x=this.offset
     scenery(this.sky.ctx,w,h,chapter);this.sky.refresh()
     this.shadow.clear().rect(0,0,w,h).fill({color:0x061925,alpha:.62})
     this.invalidate()
@@ -106,15 +108,17 @@ export class Scene{
     // The home screen and its submenus sit directly over the night sky.
     // The field texture includes the HUD and the boosters, even in landscape.
     this.field.visible=!g.onHome
-    // Limit idle shimmer and clock pulses. Full rate is reserved for gestures,
-    // guides and transitions, with no extra textures or full-screen filters.
-    const animate=!modal&&(g.busy||g.guideMove||t-this.lastField>=80)
+    const hand=(g.moonLesson==='watch'&&!g.moves)||g.moonLesson==='soon'
+    const animate=!modal&&(g.busy||g.guideMove||(hand&&t-this.lastField>=60))
     if(this.field.visible&&(this.dirty||changed||t<this.paintUntil||g.pouring||animate)){
       this.lastField=t
       const c=this.field.ctx
       c.clearRect(0,0,w,h)
-      this.view={};board(c,g,w,h,t,this.view);this.field.refresh()
+      this.sparkle.reset()
+      this.view={};board(c,g,w,h,t,this.view,this.sparkle);this.field.refresh()
     }
+    this.sparkle.visible=!modal
+    if(!modal)this.sparkle.tick(t)
     this.shadow.visible=modal
     this.shadow.alpha=g.onHome ? .54 : 1
     this.showingNotice=notice;this.lastBanner=g.comboBanner

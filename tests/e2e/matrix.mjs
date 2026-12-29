@@ -3,7 +3,7 @@ import { mkdir, readFile } from 'node:fs/promises'
 import { chromium } from 'playwright'
 import { build, preview } from 'vite'
 
-const sizes = [[375, 667], [390, 844], [844, 390], [1440, 900]]
+const sizes = [[360, 640], [375, 667], [390, 844], [844, 390], [1440, 900]]
   .filter(([width]) => !process.env.PGS_SIZES || process.env.PGS_SIZES.split(',').includes(String(width)))
 assert.ok(sizes.length, 'No matching viewport')
 const locales = {ru: 'ru-RU', en: 'en-US', 'pt-BR': 'pt-BR'}
@@ -123,6 +123,14 @@ async function run(base, id, viewport, lang) {
       ({ id, l: x - w / 2, r: x + w / 2, t: y - h / 2, b: y + h / 2 }))
     checkBoxes(name + ' controls', controls, width, height)
     for (const boxes of layers) checkBoxes(name + ' text', boxes, Math.min(width, 620), height)
+    if (buttons.skipGuide || buttons.playHint) {
+      // Measure the ink, including overhangs such as the initial J in Junte.
+      const top=height<590?59:73, bottom=top+(height<590?78:height>=890?145:115)
+      const field=Math.min(width,620)
+      for(const box of layers.flat().filter(b=>b.t>=top && b.b<=bottom)) {
+        assert.ok(box.l>=8 && box.r<=field-8, name+' guide inset: '+JSON.stringify(box))
+      }
+    }
     shotCount++
     const copy = layers.flat().map(box => box.id).join(' ')
     assert.doesNotMatch(copy, /письм|letter|carta/iu, 'Obsolete menu copy on ' + name)
@@ -133,6 +141,7 @@ async function run(base, id, viewport, lang) {
     const url = new URL(base)
     const ru = lang === 'ru', pt = lang === 'pt-BR'
     const source = pt ? /Toque no frasco 1/ : ru ? /Нажми на колбу 1/ : /Tap flask 1/
+    const target = pt ? /Despeje no frasco 2/ : ru ? /Перелей в колбу 2/ : /Pour into flask 2/
     // Rely on the browser locale. Don't force language with a query parameter.
     for (const level of [1, 2]) {
       url.search = '?level=' + level + '&debug=1'
@@ -144,6 +153,14 @@ async function run(base, id, viewport, lang) {
       assert.match(title, pt ? /Pular/ : ru ? /Пропустить/ : /Skip/)
       assert.match(title, level === 1 ? (pt ? /4 camadas/ : ru ? /4 слоя/ : /4 layers/)
         : (pt ? /cores do topo/ : ru ? /верхние цвета/ : /top colours/))
+      const {guideMove}=await state()
+      await tap('flask'+guideMove.from)
+      await until('play',{selected:guideMove.from})
+      const second=await shot('00-target-'+level,240)
+      assert.match(second,target)
+      if(pt && level===1)for(const step of [title,second])assert.ok(step.includes('Junte 4 camadas da mesma cor'))
+      await tap('hint')
+      assert.match(await shot('00-hint-'+level,220),target)
     }
     url.search = '?level=3&debug=1'
     await page.goto(url.href)
@@ -164,6 +181,7 @@ async function run(base, id, viewport, lang) {
         assert.match(text, lesson)
         assert.match(text, pt ? /Despeje no frasco 2/ : ru ? /Перелей в колбу 2/ : /Pour into flask 2/)
       }
+      if (moves) await shot('02-target-'+moves,190)
       await tap('flask' + guideMove.to)
     }
     const victory = await until('win', { level: 3 })
@@ -195,6 +213,10 @@ async function run(base, id, viewport, lang) {
     await tap('settings')
     await until('settings')
     const settings = await shot('06-settings')
+    if (pt) {
+      assert.ok(settings.includes('Ligado') && settings.includes('Desligado'))
+      assert.doesNotMatch(settings,/\bSim\b|Não/u)
+    }
     assert.ok(settings.includes(pt ? 'Símbolos nas cores' : ru ? 'Значки на слоях' : 'Layer symbols'))
     assert.ok(settings.includes(pt ? 'Idioma: Português (Brasil)' : ru ? 'Язык: Русский' : 'Language: English'))
     await tap('lang')
@@ -317,6 +339,9 @@ async function run(base, id, viewport, lang) {
     assert.ok(hint.hint && ![hint.hint.from,hint.hint.to].includes(lunar))
     assert.ok(hint.buttons.moonRule)
     await shot('16-hint')
+    await tap('flask'+hint.hint.from)
+    await until('play',{selected:hint.hint.from})
+    assert.match(await shot('16-hint-target',225),target)
     await tap('undo')
     await until('play',{phase:'full',moves:2})
     // All three adjacent hues are visible, including a bright fuchsia top.
@@ -354,6 +379,10 @@ async function reviewImages(browser) {
   const proofs = languages.flatMap(lang => sizes.flatMap(([w,h])=>{
     const names = w===375 || w===844 ? ['04-level','12-full','16-before','16-new','win-combo','06-home'] : []
     if(w===375 || w===1440) names.push('60-potions','60-symbols')
+    if(lang==='pt-BR'){
+      names.push('00-lesson-1','00-target-1')
+      if(w===375)names.push('06-settings')
+    }
     return names.map(name => w+'x'+h+'/'+lang+'/'+name)
   }))
   console.log('::group::Review thumbnails (WebP)')

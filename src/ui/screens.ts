@@ -96,7 +96,7 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
         const [id,text]=items[i],y=173+60*i
         const on=id==='symbols'?g.showSymbols:a[id]
         p.text(text,y,16,dark,155,700,-57)
-        p.button(id,on?tr('Вкл','On','Sim'):tr('Выкл','Off','Não'),y,on?'green':'paper',87,102,44)
+        p.button(id,on?tr('Вкл','On','Ligado'):tr('Выкл','Off','Desligado'),y,on?'green':'paper',87,102,44)
         p.hit(id,0,y,282,50)
       }
       p.text(tr('Значки помогают различать похожие цвета','Symbols help tell similar colours apart','Símbolos ajudam a distinguir cores parecidas'),333,14,teal,298,600)

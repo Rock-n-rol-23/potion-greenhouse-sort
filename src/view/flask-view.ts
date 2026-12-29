@@ -1,3 +1,4 @@
+import type {PotionLights} from './particles'
 import {type Ctx,clamp,glow,gradient,ink,label,mix,oval,palette,path,rect,star,tau,vertical} from './paint'
 import type {Flask} from '../core/state'
 import type {Bounds} from './layout'
@@ -23,7 +24,7 @@ const bottle='M-15 -74H15V-59 C15 -53 24 -52 24 -40V61 Q24 79 8 79H-8 Q-24 79 -2
 const inner='M-11 -72H11V-59 C11 -51 20 -49 20 -40V60 Q20 74 8 74H-8 Q-20 74 -20 60V-40 C-20 -49 -11 -51 -11 -59Z'
 export type FlaskFX={
   angle?:number,volume?:number,reveal?:number,cork?:number,selected?:boolean,
-  moonLight?:number,moonLid?:number,time?:number
+  moonLight?:number,moonLid?:number,lights?:PotionLights
 }
 
 function moonSeal(c:Ctx,closed:number,done:boolean,sealed:boolean){
@@ -47,16 +48,10 @@ function moonSeal(c:Ctx,closed:number,done:boolean,sealed:boolean){
   star(c,5,-3.5,3.3,'#fffef5');c.restore()
 }
 
-function shimmer(c:Ctx,top:number,time:number,offset:number){
+function shimmer(c:Ctx,top:number){
   // Use the bottle's local frame so light follows it as it tilts.
   const sheen=gradient(c,-16,0,-7,0,'#ffffff00','#fffdef53','#fffdeb00')
   c.fillStyle=sheen;c.fillRect(-16,top+2,9,74-top)
-  for(let j=0;j<3;j++){
-    const a=time/640+offset+2.19*j
-    const pulse=.5+.5*Math.sin(a)
-    const x=[10,-12,13][j],y=top+[7,15,22][j]+1.7*Math.cos(a*.7)
-    star(c,x,y,.65+pulse*(j===0?3.65:2.65),'#ffffdfed')
-  }
 }
 export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
   const {x,y,w,h}=box
@@ -75,7 +70,7 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
   for(let i=0;i<Math.ceil(volume);i++){
     const id=contents[i],hidden=f.hidden?.[i]
     const light=fx.moonLight??0
-    const col=hidden&&!light?'#28304c':palette[id]
+    const col=hidden?'#28304c':palette[id]
     const top=yAt(Math.min(volume,i+1)),bottom=yAt(i)
     c.save();c.transform(1,-skew,0,1,0,0)
     const liquid=gradient(c,-20,0,20,0,mix(col,-.22),mix(col,.14),col,mix(col,-.22))
@@ -83,8 +78,13 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
     c.fillRect(-24,top,48,bottom-top+(i===0?100:1))
     oval(c,0,top,21,3.8,mix(col,.28),mix(col,.49),.85)
     if(hidden&&light){
-      c.save();c.globalAlpha*=1-light*.74
-      c.fillStyle='#202449';c.fillRect(-21,top-2,42,bottom-top+3);c.restore()
+      // Fade the colour over the original shade, without exposing the layer in game state.
+      const hue=palette[id]
+      c.save();c.globalAlpha*=light*.74
+      c.fillStyle=gradient(c,-20,0,20,0,mix(hue,-.22),mix(hue,.14),hue,mix(hue,-.22))
+      c.fillRect(-24,top,48,bottom-top+1)
+      oval(c,0,top,21,3.8,mix(hue,.28),mix(hue,.49),.85)
+      c.restore()
     }
     if(i===Math.ceil(volume)-1&&angle!==0){
       const direction=angle>0?1:-1
@@ -95,7 +95,8 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
     c.restore()
     const mid=top+14
     if(i===Math.ceil(volume)-1&&!hidden&&bottom-top>=22&&Math.abs(angle)<.05&&!f.curtain&&!f.frozen){
-      shimmer(c,top,fx.time??0,x*.05+y*.08)
+      shimmer(c,top)
+      if(!f.lunar||!fx.moonLid)fx.lights?.place(x,y,w,h,top)
     }
     if(!hidden){
       oval(c,-9,mid-2,1.8,2.3,'#ffffef68')
