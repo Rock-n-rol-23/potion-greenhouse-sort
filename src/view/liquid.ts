@@ -5,6 +5,7 @@ import { POTION, toRgb } from './art/colors';
 import { surfaceOffset, volumeOf, type Tube } from './liquid-math';
 
 const VERTEX = /* glsl */ `
+#version 300 es
 in vec2 aPosition;
 out vec2 vPos;
 out float vAlpha;
@@ -23,6 +24,7 @@ void main() {
 `;
 
 const FRAGMENT = /* glsl */ `
+#version 300 es
 precision highp float;
 in vec2 vPos;
 in float vAlpha;

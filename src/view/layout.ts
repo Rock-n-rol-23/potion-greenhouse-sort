@@ -90,7 +90,8 @@ export function levelLayout(frame: { w: number; h: number }, rows: readonly (rea
   const gap = clamp((w - 26 - longest * flaskW) / Math.max(1, longest), 8, 26);
 
   const used = pitch * rows.length;
-  const top = board.y + (board.h - used) / 2;
+  // Keep the board close to the greenhouse so the bloom reads as part of the same scene.
+  const top = board.y + Math.min(18, Math.max(0, (board.h - used) * 0.25));
   const count = rows.reduce((n, r) => n + r.length, 0);
   const slots: Slot[] = Array.from({ length: count }, () => ({ x: 0, y: 0 }));
   const shelves: LevelLayout['shelves'] = [];
