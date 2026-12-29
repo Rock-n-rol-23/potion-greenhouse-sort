@@ -1,0 +1,38 @@
+{
+  "name": "potion-greenhouse-sort",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Оранжерея зелий: water-sort головоломка, где каждая собранная колба оживляет растение",
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "build:poki": "vite build --mode poki --outDir dist-poki",
+    "build:yandex": "vite build --mode yandex --outDir dist-yandex",
+    "build:crazygames": "vite build --mode crazygames --outDir dist-crazygames",
+    "preview": "vite preview --port 4173",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run tests/unit",
+    "test:solver": "vitest run tests/solver.test.ts",
+    "validate": "tsx tools/validate-levels.ts",
+    "bot": "tsx tests/bot.ts",
+    "gen:levels": "tsx tools/generate-levels.ts",
+    "e2e": "node tests/e2e/play.mjs"
+  },
+  "dependencies": {
+    "@fontsource/nunito": "^6.0.1",
+    "pixi.js": "^8.24.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.8",
+    "playwright": "^1.66.1",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.6",
+    "vitest": "^5.1.2"
+  }
+}
