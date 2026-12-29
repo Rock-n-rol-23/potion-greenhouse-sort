@@ -14,10 +14,11 @@ import pack from './config/levels.json'
 import adConfig from './config/ads.json'
 import gen from './config/generation.json'
 import motion from './config/motion.json'
+import { Practice } from './ui/practice'
 import type { Buttons } from './view/layout'
 
 export const levels = pack.levels as Level[]
-export type Screen = 'play'|'pause'|'home'|'garden'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'shop'|'ad'|'store'
+export type Screen = 'play'|'pause'|'home'|'garden'|'daily'|'streak'|'chest'|'letter'|'learn'|'settings'|'win'|'deadlock'|'recovery'|'practice'|'shop'|'ad'|'store'
 type Pouring = Move & {start:number, next:Flask[], count:number, sound:boolean}
 type Snapshot = {board:Flask[],moves:number}
 export const boosters:Booster[] = ['undo','hint','extraFlask']
@@ -38,6 +39,8 @@ export class Game {
   shakenAt=-Infinity
   pouring?:Pouring
   hint?:Move
+  practice=new Practice()
+  private advice?:{board:Flask[],path:Move[]|null,alternatives:Map<number,Move>}
   busyAd=false
   private queued=-1
   private history:Snapshot[]=[]
@@ -99,6 +102,34 @@ export class Game {
   get inBonus(){return this.level.id>levels.length&&!this.daily}
   get canExtra(){return this.extra<balance.extraFlaskMaxPerLevel}
   get canUndo(){return this.history.length>0}
+  get teaching(){
+    return !this.daily&&this.level.id<=3&&!this.save.seen.includes('skipGuide')
+  }
+  // Boards are replaced on every transfer, undo, shuffle or extra flask.
+  // Solve once for a position, never once per animation frame.
+  private suggestedMove():Move|undefined{
+    if(this.advice?.board!==this.board){
+      this.advice={board:this.board,path:solve(this.board),alternatives:new Map()}
+    }
+    const {path,alternatives}=this.advice
+    const first=path?.[0],from=this.selected
+    if(!first||!this.teaching||from<0||from===first.from)return first
+    // Accept equivalent openings in the introductory puzzles, including
+    // either of the two matching flasks on the first level.
+    if(!alternatives.has(from)){
+      let move=first
+      for(let to=0;to<this.board.length;to++){
+        if(!amount(this.board,from,to))continue
+        if(solve(pour(this.board,from,to))?.length===path!.length-1){move={from,to};break}
+      }
+      alternatives.set(from,move)
+    }
+    return alternatives.get(from)
+  }
+  get guideMove():Move|undefined{
+    if(this.screen!=='play'||this.pouring||this.pendingWin)return
+    return this.hint??(this.teaching?this.suggestedMove():undefined)
+  }
   get showStore(){return this.platform.id==='yandex'&&this.ads.demo}
   get kitClaimed(){return this.demoKit}
   get adsOff(){return this.demoNoAds}
@@ -158,6 +189,9 @@ export class Game {
     }
     this.markPlay()
     if(this.selected===i){this.selected=-1;return}
+    // Following marker 1 should always choose that flask, even if the
+    // previously selected flask could pour into it in the reverse direction.
+    if(this.hint?.from===i)this.selected=-1
     const from=this.selected,count=amount(this.board,from,i)
     if(count){
       this.pouring={start:t,from,to:i,count,next:pour(this.board,from,i),sound:false}
@@ -229,19 +263,32 @@ export class Game {
   private boost(key:Booster,free=false){
     if(key==='undo'&&!this.canUndo){this.say('Пока нечего отменять','No moves to undo');return}
     if(key==='extraFlask'&&!this.canExtra){this.say('Лимит колб на этом уровне','Flask limit reached');return}
-    if(!free&&!this.save.boosters[key]){
+    const training=key==='hint'&&this.teaching
+    if(key==='hint'&&this.hint){
+      if(this.selected!==this.hint.from)this.tapFlask(this.hint.from)
+      return
+    }
+    const hint=key==='hint'?this.suggestedMove():undefined
+    if(key==='hint'&&!hint){
+      this.open('recovery')
+      return
+    }
+    if(!training&&!free&&!this.save.boosters[key]){
       this.offer=key;this.open('shop')
       if(this.ads.canReward(key))this.stats.track('rewarded_offer',{placement:key})
       return
     }
-    const hint=key==='hint'?solve(this.board)?.[0]:undefined
-    if(key==='hint'&&!hint){this.say('Отмени ход или начни заново','Undo a move or restart');return}
-    if(!free&&!useBooster(this.save,key))return
-    this.clearSelection()
+    if(!training&&!free&&!useBooster(this.save,key))return
+    if(hint){
+      this.hint=hint
+      if(this.selected!==hint.from)this.selected=-1
+      this.toastUntil=0
+    }else this.clearSelection()
     if(key==='extraFlask')this.addExtra()
     if(key==='undo'){const snapshot=this.history.pop()!; this.board=snapshot.board;this.moves=snapshot.moves}
-    if(key==='hint')this.hint=hint
-    this.used.push(key);this.persist();this.stats.track('booster_use',{booster:key})
+    if(!training){
+      this.used.push(key);this.persist();this.stats.track('booster_use',{booster:key})
+    }
     if(this.screen!=='play')this.go('play')
     this.markPlay()
   }
@@ -276,11 +323,32 @@ export class Game {
     if(id.startsWith('flask')){this.tapFlask(Number(id.slice(5)));return}
     if(this.busy)return
     this.audio.tap()
+    if(this.screen==='practice'&&id!=='close'){this.practice.act(id);return}
     if(boosters.includes(id as Booster)){this.boost(id as Booster);return}
     if(id.startsWith('portrait')){
       this.portrait=Number(id.slice(8));return
     }
     switch(id){
+      case 'practice':
+        if(this.screen==='pause'||this.screen==='home'){
+          this.practice=new Practice();this.open('practice')
+          this.stats.track('ftue_step',{step:'practice'})
+        }
+        break
+      case 'skipGuide':
+        if(this.screen==='play'&&this.teaching){
+          this.save.seen.push('skipGuide');this.persist()
+          this.stats.track('ftue_step',{step:'skip'})
+        }
+        break
+      case 'playHint':{
+        const hint=this.hint
+        if(this.screen==='play'&&hint&&amount(this.board,hint.from,hint.to)){
+          if(this.selected!==hint.from)this.tapFlask(hint.from)
+          this.tapFlask(hint.to)
+        }
+        break
+      }
       case 'pause':this.open('pause');break
       case 'close':case 'continue':
         if(this.screen==='learn'){
@@ -364,6 +432,7 @@ export class Game {
   }
   state(){
     return {screen:this.screen,level:this.level.id,board:this.board,selected:this.selected,
-      busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons}
+      busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons,
+      hint:this.hint,guideMove:this.guideMove,teaching:this.teaching}
   }
 }

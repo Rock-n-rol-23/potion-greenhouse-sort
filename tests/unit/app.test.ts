@@ -358,3 +358,106 @@ it('does not interrupt a restart with a new tutorial on mixed preview boards', (
   expect(game.screen).toBe('play')
   expect(game.board).toEqual(levels[56].flasks)
 })
+
+describe('Guided play, practice and hints', () => {
+  it.each([1,2,3])('coaches every transfer on level %i without spending or losing the clean win', level => {
+    const g = enter(level)
+    g.save.boosters.hint = 0
+    for (let i = 0; i < g.level.solutionLength; ++i) {
+      const { from, to } = g.guideMove!
+      g.tapFlask(from)
+      expect(g.guideMove).toEqual({ from, to })
+      g.act('hint')
+      expect(g.hint).toEqual({ from, to })
+      expect(g.selected).toBe(from)
+      g.act('playHint')
+      expect(g.pouring).toMatchObject({ from, to })
+      expect(g.guideMove).toBeUndefined()
+      step(g, motion.pour)
+    }
+    step(g, motion.victory)
+    expect(g.screen).toBe('win')
+    expect(g.save.boosters.hint).toBe(0)
+    expect(g.used).toEqual([])
+    expect(g.reward.seeds).toBe(balance.seedsPerWin[g.level.difficulty] + balance.noBoosterBonus)
+  })
+
+  it('accepts an equivalent start, persists skip and keeps practice available', () => {
+    const g = enter(3)
+    const other = (g.guideMove!.from+1)%3
+    g.tapFlask(other)
+    expect(g.guideMove).toEqual({from:other,to:3})
+    g.act('skipGuide')
+    const restored = new Game(new Local(),loadLocal()!)
+    expect(restored.guideMove).toBeUndefined()
+    restored.act('pause')
+    restored.act('practice')
+    expect(restored.screen).toBe('practice')
+    expect(enter(4).guideMove).toBeUndefined()
+  })
+
+  it('preserves the selected source and spends once even on the final hint', () => {
+    const g = enter(10)
+    g.save.boosters.hint = 1
+    const {from,to} = solve(g.board)![0]
+    g.tapFlask(from)
+    g.act('hint')
+    g.act('hint')
+    expect(g.selected).toBe(from)
+    expect(g.save.boosters.hint).toBe(0)
+    expect(g.used).toEqual(['hint'])
+    expect(g.screen).toBe('play')
+    g.tapFlask(to)
+    step(g,motion.pour)
+    expect(g.moves).toBe(1)
+    expect(g.guideMove).toBeUndefined()
+    g.act('hint')
+    expect(g.screen).toBe('shop')
+    g.save.seeds = balance.boosterCostSeeds.hint
+    g.act('buy')
+    expect(g.hint).toEqual(solve(g.board)![0])
+    g.act('playHint')
+    step(g,motion.pour)
+    expect(g.moves).toBe(2)
+    expect(g.save.seeds).toBe(0)
+  })
+
+  it('replays the training without touching a suspended game or charging twice', () => {
+    const g = enter(8)
+    move(g,solve(g.board)![0])
+    g.act('hint')
+    g.act('hint')
+    expect(g.selected).toBe(g.hint!.from)
+    const before = structuredClone(g.state())
+    g.act('pause')
+    g.act('practice')
+    for (const id of ['practice0','practice1','practiceNext','practice0','practice1','practice0','practice2',
+      'practiceNext','practice0','practice2','practice1','practice0','practice2','practice1']) g.act(id)
+    expect(g.practice.finished).toBe(true)
+    g.act('close')
+    expect(g.screen).toBe('pause')
+    g.act('continue')
+    expect(g.state()).toEqual(before)
+    g.act('home')
+    g.act('practice')
+    expect(g.practice.step).toBe(0)
+    g.act('close')
+    expect(g.screen).toBe('home')
+  })
+
+  it.each([0,1])('offers recovery before a purchase on a losing position with %i hints', count => {
+    const g = enter(10)
+    g.save.boosters.hint = count
+    for (const [from,to] of [[6,8],[6,7],[3,8],[3,6]]) move(g,{from,to})
+    expect(g.screen).toBe('play')
+    const before = structuredClone(g.save)
+    g.act('hint')
+    expect(g.screen).toBe('recovery')
+    expect(g.save).toEqual(before)
+    g.act('undo')
+    expect(g.screen).toBe('play')
+    g.act('hint')
+    expect(g.screen).toBe(count?'play':'shop')
+    if(count)expect(g.guideMove).toEqual({from:6,to:3})
+  })
+})

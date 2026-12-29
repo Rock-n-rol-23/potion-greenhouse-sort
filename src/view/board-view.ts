@@ -1,7 +1,9 @@
 import type { Game } from '../app'
 import { boosters } from '../app'
 import {complete} from '../core/rules'
-import {layout,type Bounds,type Buttons} from './layout'
+import {layout,type Buttons} from './layout'
+import {drawGuide,guideHits,guidePlan} from './guide'
+import {guideBanner} from './guide-banner'
 import {clamp,glow,gradient,label,ink,leaf,oval,palette,path,rect,seed,star,tau,vertical,type Ctx} from './paint'
 import {plant,shelf} from './greenhouse-view'
 import {flask} from './flask-view'
@@ -35,34 +37,12 @@ function boostIcon(c:Ctx,i:number,x:number,y:number){
   }
   c.restore()
 }
-function hand(c:Ctx,x:number,y:number,t:number){
-  c.save();c.translate(x,y+5*Math.sin(t/230))
-  const pulse=(t/1100)%1
-  oval(c,0,0,6+pulse*18,6+pulse*18,null,'rgba(255,242,134,'+(1-pulse)+')',2.2)
-  c.rotate(-.37);c.scale(.87,.87)
-  const glove='M-7 27V3C-7 -5 3 -6 4 2L5 18C7 13 15 14 16 19C20 15 26 19 26 23C31 19 36 24 35 29L33 43L26 55H3Q-2 49 -8 45L-21 32C-26 24 -18 19 -13 23Z'
-  path(c,glove,vertical(c,5,48,'#fffdf1','#ffedd0','#eca979'),'#392539',2.8)
-  path(c,'M4 17L4 24M16 19L16 25 M26 23L25 28 M-7 26L-5 31',null,'#bb735b',1.8)
-  rect(c,0,51,31,11,4,vertical(c,51,12,'#93f5dc','#388678'),ink,2.5)
-  star(c,19,56,5,'#fff198');c.restore()
-}
 function sparkles(c:Ctx,x:number,y:number,p:number){
   if(p<=0||p>=1)return
   for(let i=0;i<9;i++){
     const a=i*tau/9+p*.7,r=(16+32*p)*(1+.26*Math.sin(i*4))
     star(c,x+r*Math.cos(a),y+Math.sin(a)*r-p*19,Math.sin(p*Math.PI)*(3+i%5),i%3?'#ffdb69':'#fffce6')
   }
-}
-function arrow(c:Ctx,a:Bounds,b:Bounds,t:number){
-  const side=b.x>a.x?1:-1
-  const ax=a.x+side*a.w*.5,ay=a.y-a.h*.28
-  const bx=b.x-side*b.w*.51,by=b.y-b.h*.27
-  const cx=(ax+bx)/2,cy=Math.min(ay,by)-42
-  c.save();c.setLineDash([5,8]);c.lineDashOffset=-t/48
-  c.beginPath();c.moveTo(ax,ay);c.quadraticCurveTo(cx,cy,bx,by)
-  c.lineWidth=3;c.strokeStyle='#fff29b';c.stroke();c.setLineDash([])
-  c.translate(bx,by);c.rotate(Math.atan2(by-cy,bx-cx))
-  path(c,'M-10 -6L0 0L-10 6',null,'#fff29b',3.5);c.restore()
 }
 function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   const center=w/2,r=Math.min(w,520)/2,y=h<590?28:36
@@ -105,30 +85,38 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
   const tween=clamp((t-g.started)/motion.transition)
   c.save()
   if(tween<1){c.globalAlpha=.35+.65*tween;c.translate(0,(1-tween)**2*14)}
-  shelf(c,w/2,potY,Math.min(width-14,Math.max(104,plants.at(-1)!-plants[0]+90)),true)
-  for(let i=0;i<colors.length;i++){
-    const id=colors[i],elapsed=t-(g.blooms.get(id)??-Infinity)
-    const done=fs.some(f=>f.layers[0]===id&&complete(f))
-    const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
-    plant(c,plants[i],potY-1,potScale,palette[id],done?clamp(elapsed/(motion.stem+motion.bloom)):0,wave)
-    sparkles(c,plants[i],potY-64*potScale,elapsed/(motion.stem+motion.bloom))
+  const guide=g.guideMove
+  const rise=motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3)
+  const plan=guide?guidePlan(spots,guide,potY,selected===guide.from?rise:0):undefined
+  if(guide&&plan){
+    guideBanner(c,g,w,h,btn,potY)
+    guideHits(btn,hits,guide,plan)
+  }else {
+    shelf(c,w/2,potY,Math.min(width-14,Math.max(104,plants.at(-1)!-plants[0]+90)),true)
+    for(let i=0;i<colors.length;i++){
+      const id=colors[i],elapsed=t-(g.blooms.get(id)??-Infinity)
+      const done=fs.some(f=>f.layers[0]===id&&complete(f))
+      const wave=Math.sin(Math.PI*clamp((age-i*550/colors.length)/900))
+      plant(c,plants[i],potY-1,potScale,palette[id],done?clamp(elapsed/(motion.stem+motion.bloom)):0,wave)
+      sparkles(c,plants[i],potY-64*potScale,elapsed/(motion.stem+motion.bloom))
+    }
   }
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
   const passed=p?t-p.start:0
   const progress=clamp((passed-motion.approach)/(motion.pour-motion.approach-motion.return))
   for(let i=0;i<spots.length;i++){
     const b=spots[i],f=fs[i]
-    btn['flask'+i]=hits[i]
+    btn['flask'+i]??=hits[i]
     oval(c,b.x,b.y+b.h*.5-1,b.w*.6,4,'#1c122c6b')
     if(p?.from===i)continue
-    const lift=i===selected?motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3):0
+    const lift=i!==selected?0:plan&&guide?.from===i?b.y-plan.from.box.y:rise
     const shake=i===g.shake?Math.sin(tau*2*clamp((t-g.shakenAt)/motion.shake))*motion.shakePx:0
     const completed=t-(g.blooms.get(f.layers[0])??-Infinity)
     const reveal=(t-g.revealedAt)/motion.reveal
     const vol=p?.to===i?f.layers.length+p.count*progress:undefined
-    if(selected===i)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
+    if(selected===i&&!guide)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
     flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift},symbols,{
-      volume:vol,selected:i===selected,cork:p?.to===i?0:clamp(completed/motion.cork),
+      volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
       reveal:g.lastReveal===i&&reveal<1?reveal:undefined
     })
     if(complete(f))sparkles(c,b.x,b.y-b.h*.48,(completed-motion.cork)/motion.spark)
@@ -148,16 +136,9 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
       sparkles(c,b.x,dest,progress)
     }
     flask(c,fs[p.from],{...a,x,y},symbols,{angle,volume:fs[p.from].layers.length-p.count*progress})
-  }else if((g.hint||g.level.id===1&&g.screen==='play')&&!Number.isFinite(g.victory)){
-    const from=g.hint?.from??Math.max(0,selected),to=g.hint?.to??(from?0:1)
-    const target=spots[selected===from?to:from]
-    if(g.hint||selected!==-1)arrow(c,spots[from],spots[to],t)
-    if(g.level.id===1)hand(c,target.x+7,target.y+22,t)
-    else {
-      const y=target.y-target.h*.5-12+Math.sin(t/165)*4
-      star(c,target.x,y,10,'#ffdf69')
-      rect(c,target.x-target.w*.5-3,target.y-target.h*.5-3,target.w+6,target.h+6,17,null,'#ffe48c',2.5)
-    }
+  }else if(plan&&guide){
+    const floor=tools[0].y===tools[1].y?tools[0].hit.y-tools[0].hit.h/2:h
+    drawGuide(c,plan,spots,selected===guide.from,floor,t)
   }
   c.restore()
   header(c,g,w,h,btn)
@@ -167,7 +148,14 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons){
     const {x,y,hit}=tools[i],id=boosters[i]
     coin(c,x,y,29,tones[i]);boostIcon(c,i,x,y)
     oval(c,x+21,y-20,11,11,'#ffeab0','#492933',2)
-    label(c,String(g.save.boosters[id]||'+'),x+21,y-19,14,'#322531',17,900)
+    if(id==='hint'&&g.hint){
+      c.save();c.translate(x+21,y-20)
+      path(c,'M-5 0L-1 4L5 -4',null,'#225439',3)
+      c.restore()
+    }else{
+      const unlimited=id==='hint'&&g.teaching
+      label(c,unlimited?'∞':String(g.save.boosters[id]||'+'),x+21,y-19,unlimited?18:14,'#322531',17,900)
+    }
     if(showLabels)label(c,labels[i],x,y+43,14,'#ffecc5',90,700,'#0c202a')
     btn[id]=hit
   }

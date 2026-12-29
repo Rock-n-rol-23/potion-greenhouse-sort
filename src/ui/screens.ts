@@ -9,6 +9,7 @@ import {type Ctx,clamp,flower,glow,label,leaf,oval,palette,path,rect,seed,star,t
 import type {Buttons} from '../view/layout'
 import motion from '../config/motion.json'
 import ads from '../config/ads.json'
+import {drawPractice} from './practice'
 import {Panel,teal,dark,treasure} from './widgets'
 
 export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
@@ -31,7 +32,17 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
   const adLabel=tr('Реклама','Watch ad')
   const adTone=g.platform.id==='crazygames'?'blue':'gold'
   const plainTone=g.platform.id==='crazygames'?'blue':'green'
+  const practice=tr('Обучение','How to play')
   switch(g.screen){
+    case 'practice':drawPractice(c,g.practice,ru,w,h,t,elapsed,buttons);break
+    case 'recovery':{
+      const p=panel(tr('Ход не найден','No hint found'),343)
+      p.paragraph(tr('Не удалось найти путь к победе. Подсказка сохранена.','No solution found from here. You still have your hint.'),115,16,268)
+      if(g.canUndo)p.button('undo',tr('Отменить ход','Undo move')+'  ·  '+(s.boosters.undo||'+'),179)
+      p.button('restart',restart,235,'gold')
+      p.button('close',tr('К игре','Back to game'),291,'paper')
+      p.end();break
+    }
     case 'home':{
       const p=panel(tr('Луновар','Lunovar'),g.showStore?583:525,263)
       garden(c,0,152,294,135,s.meta,s.meta>=8?2:1,t)
@@ -43,7 +54,8 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
         p.button('play',tr('Финал ещё раз','Replay finale'),295,'paper',-73,134)
         p.button('endless',tr('Дальше · ','Next · ')+g.nextBonus,295,'green',73,134)
       }else p.button('play',tr('Играть  ·  Уровень ','Play  ·  Level ')+s.level,295)
-      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow the garden'):growTitle,355,'gold')
+      p.button('garden',cost&&s.seeds>=cost?tr('Улучшить сад','Grow garden'):growTitle,355,'gold',-73,134)
+      p.button('practice',practice,355,'blue',73,134)
       p.button('streak',streak,414,'paper',-73,134)
       p.button('daily',dailyText,414,'paper',73,134)
       p.button('letter',tr('Письма','Letters')+'  '+s.letters.length,472,s.letters.length?'paper':'muted',-73,134)
@@ -55,7 +67,8 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       const hasHome=s.level>3
       const p=panel(tr('Пауза','Paused'),hasHome?342:284)
       p.button('continue',tr('Продолжить','Resume'),116)
-      p.button('restart',restart,174,'gold')
+      p.button('restart',restart,174,'gold',-73,134)
+      p.button('practice',practice,174,'blue',73,134)
       p.button('settings',settings,232,'paper',-56,168)
       p.button('lang',tr('English','Русский'),232,'blue',89,108)
       if(hasHome)p.button('home',home,290,'paper')

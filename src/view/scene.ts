@@ -98,7 +98,7 @@ export class Scene{
     const changed=this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
     if(changed||this.dirty){this.paintUntil=t+motion.stem+motion.bloom+60;this.overlayUntil=t+motion.fly+80}
     this.lights.tick(t,this.w,h)
-    if(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.hint||g.level.id===1))){
+    if(this.dirty||changed||t<this.paintUntil||g.pouring||(!modal&&(g.busy||g.guideMove))){
       const c=this.field.ctx
       c.clearRect(0,0,w,h)
       this.view={};board(c,g,w,h,t,this.view);this.field.refresh()
