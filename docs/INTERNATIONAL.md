@@ -10,7 +10,7 @@
 
 | Этап | Команда после установки зависимостей | Что делает игра | Что проверить в кабинете |
 | --- | --- | --- | --- |
-| [CrazyGames Basic](https://docs.crazygames.com/resources/basic-launch-metrics/) | `VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=basic npm run build -- --outDir artifacts/cg-basic` | SDK v3, событие при доступном для игры поле, реклама и её кнопки отключены | Выбрать сохранения через Data Module. Сверить старт и прогресс в Preview. Тест завершается после 7 дней при 500 запусках или на 21-й день |
+| [CrazyGames Basic](https://docs.crazygames.com/resources/basic-launch-metrics/) | `VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=basic npm run build -- --outDir artifacts/cg-basic` | SDK v3, событие при доступном для игры поле, реклама и её кнопки отключены | Выбрать сохранения через Data Module. Сверить старт и прогресс в Preview. Тест завершается, как только прошло не менее 7 дней и состоялось не менее 500 запусков, или на 21-й день |
 | [CrazyGames Full](https://docs.crazygames.com/requirements/intro/) | `VITE_PLATFORM=crazygames VITE_CRAZYGAMES_LAUNCH=full npm run build -- --outDir artifacts/cg-full` | Дополнительно доступны добровольные бонусы и реклама при смене уровня. В автономном режиме предложения скрыты | Использовать после отбора площадкой. Проверить показ, отказ, блокировщик, отключение звука и смену аккаунта |
 | [Poki](https://developers.poki.com/guide/requirements-quality) | `VITE_PLATFORM=poki npm run build -- --outDir artifacts/poki` | SDK v2, старт по первому игровому действию, локальное сохранение. Частотой рекламы управляет Poki | Запустить в [Inspector](https://inspector.poki.dev/). Проверить журнал событий, позицию кнопки Poki на телефоне, игру в приватном режиме и при блокировщике |
 
