@@ -24,10 +24,10 @@ const bottle='M-15 -74H15V-59 C15 -53 24 -52 24 -40V61 Q24 79 8 79H-8 Q-24 79 -2
 const inner='M-11 -72H11V-59 C11 -51 20 -49 20 -40V60 Q20 74 8 74H-8 Q-20 74 -20 60V-40 C-20 -49 -11 -51 -11 -59Z'
 export type FlaskFX={
   angle?:number,volume?:number,reveal?:number,cork?:number,selected?:boolean,
-  moonLight?:number,moonLid?:number,lights?:PotionLights
+  opening?:{color:number,progress:number},moonLight?:number,moonLid?:number,lights?:PotionLights
 }
 
-function moonSeal(c:Ctx,closed:number,done:boolean,sealed:boolean){
+function moonSeal(c:Ctx,closed:number,done:boolean){
   if(closed>0){
     c.save()
     c.globalAlpha*=closed
@@ -40,12 +40,41 @@ function moonSeal(c:Ctx,closed:number,done:boolean,sealed:boolean){
     c.restore()
   }
   // A permanent crescent distinguishes the moon flask even with symbols off.
-  c.save();c.translate(sealed?15:0,-60-closed*(done?29:16))
+  c.save();c.translate(0,-60-closed*(done?29:16))
   c.scale(.85+.15*closed,.85+.15*closed)
   oval(c,0,0,13,13,vertical(c,-13,26,'#fff9d7','#c18b48','#fff2b7'),ink,2)
   oval(c,0,0,10.5,10.5,closed>.5?'#1d2552':'#3f3172')
   path(c,'M2 -8 A8 8 0 1 0 8 4 Q-3 5 2 -8Z',closed>.5?'#bff4ff':'#fff2a5')
   star(c,5,-3.5,3.3,'#fffef5');c.restore()
+}
+
+// Draw two independently moving folds inside the glass. Translucent fabric
+// covers the layers, with a narrow gold hem on each leading edge.
+function fabric(c:Ctx,id:number,open:number){
+  const color=palette[id]
+  c.save();c.clip(new Path2D(inner))
+  c.globalAlpha*=.94
+  for(const side of [-1,1]){
+    c.save();c.scale(side,1);c.translate(22*open,0)
+    const fold=gradient(c,0,0,20,0,mix(color,-.47),mix(color,.18),mix(color,-.3),color,mix(color,-.42))
+    c.fillStyle=fold;c.fillRect(-.4,-74,21,150)
+    path(c,'M.7 -73V74',null,'#ffdf9c',1.2)
+    path(c,'M7 -61Q3 -9 7 72 M17 -48Q11 11 16 72',null,'#fffce441',1.5)
+    for(let i=0;i<6;i++)star(c,i%2?12:6,-45+i*21,2.8,'#fff6de8a')
+    c.restore()
+  }
+  c.restore()
+}
+
+const drop='M0 -17C-3 -10 -12 -5 -12 3A12 12 0 0 0 12 3C12 -5 3 -10 0 -17Z'
+export function keyDrop(c:Ctx,id:number,width:number,symbols:boolean){
+  const color=palette[id]
+  c.save();c.scale(width/24,width/24)
+  path(c,drop,null,'#221736',5)
+  path(c,drop,vertical(c,-13,27,mix(color,.34),color,color,mix(color,-.23)),'#fff0bb',2.2)
+  path(c,'M-8 2Q-7 -2 -4 -4',null,'#ffffffdf',2.2)
+  if(symbols)motif(c,id,4)
+  c.restore()
 }
 
 function shimmer(c:Ctx,top:number){
@@ -59,6 +88,7 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
   c.save();c.translate(x,y);c.rotate(angle);c.scale(w/50,h/160)
   const metal=gradient(c,-22,0,22,0,'#995026','#ffd277','#fff2b0','#c77934','#f8b054')
   const contents=f.layers
+  const key=f.curtain||fx.opening?.color
   const done=complete(f)&&volume===f.capacity
   if(fx.selected||done)glow(c,0,0,86,fx.selected?'#ffe97e85':'#ffdc693e')
   path(c,bottle,'#DDF3FF40',fx.selected?'#ffdc77':ink,fx.selected?6:5)
@@ -94,7 +124,7 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
     }
     c.restore()
     const mid=top+14
-    if(i===Math.ceil(volume)-1&&!hidden&&bottom-top>=22&&Math.abs(angle)<.05&&!f.curtain&&!f.frozen){
+    if(i===Math.ceil(volume)-1&&!hidden&&bottom-top>=22&&Math.abs(angle)<.05&&!key&&!f.frozen){
       shimmer(c,top)
       if(!f.lunar||!fx.moonLid)fx.lights?.place(x,y,w,h,top)
     }
@@ -110,26 +140,24 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
     }
   }
   c.restore()
-  if(f.curtain){
-    path(c,inner,gradient(c,-20,0,20,0,'#642742','#bd4665','#792244','#d75f7b','#692644'),'#ffc466',1)
-    for(let i=-2;i<3;i++)path(c,'M'+(i*7)+' -49 Q0 -5 '+(i*10)+' 71',null,'#63203988',2)
-    rect(c,-23,-2,46,10,5,metal,ink,1.5)
-  }
+  const opening=fx.opening?.progress??0
+  if(key)fabric(c,key,1-(1-opening)**3)
   if(f.frozen){
     path(c,bottle,'#83dbfff0','#cafbff',2.2)
     path(c,'M-21 -33L18 -50L-21 18L21 -10L-16 67L-21 54Z M22 8L6 71L19 62Z','#d8faff9c')
     for(let j=0;j<6;j++){path(c,'M0 0V-19M-5 -14L0 -9L5 -14',null,'#326893',3);c.rotate(tau/6)}
   }
-  if(f.curtain||f.fixedColor){
-    const id=(f.curtain||f.fixedColor)!
-    c.save();c.translate(0,f.curtain?3:-56)
-    oval(c,0,0,13,13,metal,ink,1.7)
-    oval(c,0,0,10,10,palette[id],'#4e3634',1.4)
-    motif(c,id,0);c.restore()
-  }
   path(c,'M-12 -52 Q-18 -48 -18 -40V28 M-18 37V44 M15 63Q15 70 9 71',null,'#ffffffbe',3.4)
   path(c,'M-14 -48V-17 M20 -38V49',null,'#dbffff6c',1.4)
   for(let j=1;j<4;j++)rect(c,12,73-j*30,6,1.6,.8,'#ffffffa8')
+  if(key){
+    // Undo the bottle's non-uniform scaling. Even the shortest landscape
+    // bottle keeps the same readable droplet in CSS pixels.
+    c.save();c.scale(50/w,160/h)
+    c.globalAlpha*=1-opening
+    keyDrop(c,key,clamp(w*.68,24,32),symbols)
+    c.restore()
+  }
   if(done){
     const cork=fx.cork??1
     c.save();c.translate(0,-(1-cork)*41);c.globalAlpha*=cork
@@ -142,6 +170,6 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
   oval(c,0,-77,17,3,done?'#ac6e38':'#264357','#e9ffff',1.6)
   rect(c,-17,-74,6,4,2,'#ffffffc9')
   if(done){path(c,'M-6 4L-1 9L8 -3',null,'#fffad4',4)}
-  if(f.lunar)moonSeal(c,fx.moonLid??0,done,!!f.fixedColor)
+  if(f.lunar)moonSeal(c,fx.moonLid??0,done)
   c.restore()
 }

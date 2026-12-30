@@ -86,7 +86,7 @@ it.each(Array.from({length:17},(_,i)=>i))('keeps the complete v1 profile at step
   const current=newSave('ru')
   Object.assign(current,{level:73,endlessLevel:114,meta,sparks:37,streak:9,letters:[8,16,24,32],
     familiars:['firefly','hedgehog','owl','fox'].filter((_,i)=>meta>=[3,8,12,16][i]),
-    seen:['hidden','fixedColor','skipGuide'],lastVisitDate:'2026-12-29',dailyDoneDate:'2026-12-29',updatedAt:100})
+    seen:['hidden','retired','skipGuide'],lastVisitDate:'2026-12-29',dailyDoneDate:'2026-12-29',updatedAt:100})
   current.settings.languageChosen=true
   current.settings.music=false
   current.boosters={hint:8,extraFlask:0,undo:12}

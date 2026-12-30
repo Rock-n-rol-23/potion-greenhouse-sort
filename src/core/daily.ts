@@ -47,7 +47,7 @@ export function dailyLevel(levels: Level[], date = today()): Level {
 }
 
 // Keep the neighbour order of every ice puzzle. A permutation of colours
-// (including seals and curtains) preserves every legal solution.
+// (including curtain keys) preserves every legal solution.
 export function endlessLevel(levels: Level[], id: number): Level {
   const pool=levels.slice(-balance.endlessTemplates)
   const base=pool[(id-levels.length-1)%pool.length]
@@ -66,7 +66,6 @@ function remix(base: Level, random: () => number, seed: number): Level {
     delete copy.lunar
     if (f.hidden) copy.hidden = f.hidden.slice()
     if (f.curtain) copy.curtain = rename(f.curtain)
-    if (f.fixedColor) copy.fixedColor = rename(f.fixedColor)
     return copy
   })
   return {

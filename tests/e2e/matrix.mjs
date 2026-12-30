@@ -283,12 +283,31 @@ async function run(base, id, viewport, lang) {
       [8,'Скрытый слой','Hidden layer','Camada oculta'],
       [18,'Волшебная штора','Magic curtain','Cortina mágica'],
       [32,'Ледяная колба','Frozen flask','Frasco congelado'],
-      [46,'Цветная печать','Colour seal','Selo de cor']
     ]) {
       await openLevel(level, 'learn')
       assert.ok((await shot('card-' + level)).includes(pt ? ptName : ru ? ruName : enName))
       await tap('close')
-      await until('play', {level})
+      const start = await until('play', {level})
+      if (level === 18) {
+        const i = start.board.findIndex(f => f.curtain)
+        assert.ok(i >= 0 && !start.showSymbols)
+        await shot('18-before')
+        await tap('flask' + i)
+        const locked = await until('play', {moves: 0, selected: -1})
+        assert.equal(locked.toast, pt ? 'Complete um frasco desta cor para abrir a cortina' :
+          ru ? 'Собери колбу этого цвета — штора откроется' : 'Complete a flask of this colour to open the curtain')
+        assert.ok((await shot('18-locked', 120)).includes(locked.toast))
+        assert.equal((await pour(6, 4, 1)).board[i].curtain, start.board[i].curtain)
+        assert.equal((await pour(0, 6, 2)).board[i].curtain, 0)
+        await shot('18-after', 900)
+        await tap('undo')
+        assert.equal((await until('play', {moves: 1})).board[i].curtain, start.board[i].curtain)
+      }
+    }
+    for (const level of [46, 47, 67]) {
+      const state = await openLevel(level)
+      assert.equal(state.comboTargets.length, 3)
+      await shot('level-' + level)
     }
     await openLevel(4)
     await page.evaluate(() => window.__pgs.solve())
@@ -307,11 +326,12 @@ async function run(base, id, viewport, lang) {
     await pour(6,3,1)
     await shot('12-guide')
     assert.equal((await pour(4,6,2)).phase,'full')
-    await shot('12-full',525)
+    const again=pt?'Lua cheia de novo em 3 jogadas':ru?'Снова полнолуние через 3 хода':'Full moon again in 3 moves'
+    assert.ok((await shot('12-full',525)).includes(again))
     await openLevel(14)
     await pour(6,3,1)
     assert.equal((await pour(1,6,2)).phase,'full')
-    await shot('14-full',525)
+    assert.ok((await shot('14-full',525)).includes(again))
     await tap('moonRule')
     await until('learn')
     await tap('close')

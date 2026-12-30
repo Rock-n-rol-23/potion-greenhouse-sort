@@ -7,16 +7,29 @@
   "maxShuffleAttempts": 20,
   "maxCandidates": 1000,
   "onboardingMaxMoves": 10,
-  "allMechanicsLevel": 68,
+  "maxObstacleTypes": 2,
+  "shortBreaks": [46],
+  "tuning": {
+    "48": { "layerSwap": [0, 1, 6, 2] },
+    "52": { "swap": [1, 8] },
+    "53": { "swap": [0, 5] },
+    "54": { "swap": [0, 4] },
+    "55": { "swap": [2, 10] },
+    "65": { "frozen": 4, "swap": [0, 10] },
+    "67": { "frozen": 3, "layerSwap": [0, 3, 2, 0] },
+    "68": { "forcePair": true },
+    "69": { "removeCurtain": true, "swap": [0, 2] },
+    "72": { "maxMoves": 13, "frozen": null, "swap": [1, 3] }
+  },
   "paletteSize": 12,
   "mechanicProbability": { "standard": 0.4, "tough": 0.68 },
   "candidateBudget": 8000,
-  "earlyDeadlockCheckThrough": 20,
+  "earlyDeadlockExceptions": [57],
   "earlyDeadlockDepth": 2,
   "tutorialCount": 5,
   "wave": ["easy", "easy", "medium", "easy", "hard"],
   "superhardEvery": 10,
-  "introduce": { "hidden": 8, "curtain": 18, "frozen": 32, "fixedColor": 46 },
+  "introduce": { "hidden": 8, "curtain": 18, "frozen": 32 },
   "moves": {
     "tutorial": [1, 8], "easy": [8, 16], "medium": [14, 24], "hard": [20, 32], "superhard": [26, 40]
   },
@@ -28,6 +41,6 @@
     { "last": 17, "flasks": [7, 9], "colors": [5, 7], "empty": [2, 2] },
     { "last": 31, "flasks": [8, 10], "colors": [6, 8], "empty": [1, 2] },
     { "last": 45, "flasks": [9, 11], "colors": [7, 9], "empty": [1, 2] },
-    { "last": 72, "flasks": [10, 13], "colors": [8, 10], "empty": [1, 2] }
+    { "last": 72, "reserveSlot": true, "flasks": [10, 13], "colors": [8, 10], "empty": [1, 2] }
   ]
 }

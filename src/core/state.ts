@@ -1,5 +1,5 @@
 export type Difficulty = 'tutorial' | 'easy' | 'medium' | 'hard' | 'superhard'
-export type Mechanic = 'hidden' | 'curtain' | 'frozen' | 'fixedColor'
+export type Mechanic = 'hidden' | 'curtain' | 'frozen'
 export type Move = { from: number; to: number }
 export type Moon = { mode: 'full' | 'cycle'; lunar: number[] }
 
@@ -9,7 +9,6 @@ export type Flask = {
   hidden?: boolean[]
   curtain?: number
   frozen?: boolean
-  fixedColor?: number
   lunar?: boolean
 }
 

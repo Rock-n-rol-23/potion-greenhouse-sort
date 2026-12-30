@@ -96,7 +96,10 @@ export class Scene{
     this.invalidate()
   }
   private frame(){
-    if(document.hidden)return
+    // An embedded stage can briefly be 0×0 or a tiny placeholder. Wait for
+    // ResizeObserver to supply space for the HUD, badges and flask rows.
+    const {width,height}=this.app.screen
+    if(document.hidden||width<240||height<240)return
     this.resize()
     const {g,width:w,h}=this,t=performance.now()
     g.tick(t)
@@ -110,7 +113,8 @@ export class Scene{
     this.field.visible=!g.onHome
     const hand=(g.moonLesson==='watch'&&!g.moves)||g.moonLesson==='soon'
     const animate=!modal&&(g.busy||g.guideMove||(hand&&t-this.lastField>=60))
-    if(this.field.visible&&(this.dirty||changed||t<this.paintUntil||g.pouring||animate)){
+    // Paint one settled frame even if a hidden tab skipped the end of a flight.
+    if(this.field.visible&&(this.dirty||changed||this.lastField<this.paintUntil||g.pouring||animate)){
       this.lastField=t
       const c=this.field.ctx
       c.clearRect(0,0,w,h)

@@ -15,7 +15,7 @@ export function amount(board: Flask[], from: number, to: number, moon?: Moon, mo
   if (from === to || !a || !b || !canSelect(a, moon, moves) || b.curtain || b.frozen || lunarClosed(b, moon, moves)) return 0
   const color = a.layers[a.layers.length - 1]
   const free = b.capacity - b.layers.length
-  if (free <= 0 || (b.fixedColor && b.fixedColor !== color)) return 0
+  if (free <= 0) return 0
   if (b.layers.length && b.layers[b.layers.length - 1] !== color) return 0
   let n = 0
   for (let i = a.layers.length - 1; i >= 0 && n < free; i--) {

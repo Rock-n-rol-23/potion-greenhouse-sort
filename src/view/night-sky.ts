@@ -24,24 +24,29 @@ export function skyRoute(c:Ctx,xs:number[],bottom:number,h:number,scale:number,c
   const nodes=xs.map((x,i)=>({
     x, y:ceiling+gap*(.5+(xs.length===1?0:.17*Math.sin(1.3+i*2.35))),r
   }))
+  skyLine(c,nodes)
+  return nodes
+}
+
+export function skyLine(c:Ctx,nodes:{x:number,y:number}[]){
   c.save()
   c.beginPath()
   nodes.forEach(({x,y})=>c.lineTo(x,y))
   c.strokeStyle='#241739a8';c.lineWidth=4;c.stroke()
   c.strokeStyle='#ffe1a6';c.lineWidth=1.5;c.stroke()
   c.restore()
-  return nodes
 }
 
-export function skyStar(c:Ctx,x:number,y:number,r:number,color:string,done:boolean,age:number,wave:number){
+export function skyStar(c:Ctx,x:number,y:number,r:number,color:string,done:boolean,age:number,wave:number,bound=Infinity){
   c.save();c.translate(x,y)
-  const s=r/18*(1+wave*.21+(done?.34*Math.sin(age*Math.PI):0))
+  const s=Math.min(bound/18,r/18*(1+wave*.21+(done?.34*Math.sin(age*Math.PI):0)))
   c.scale(s,s)
   const rim=vertical(c,-20,40,'#fff4bb','#e79c47','#ffe088')
   glow(c,0,0,done?46:28,done?'#ffe078ce':'#292357b0')
   if(done){
-    star(c,0,0,28,'#ffe993',8)
-    star(c,0,0,22,'#fff9d9',8)
+    const rays=Math.min(28,bound/s)
+    star(c,0,0,rays,'#ffe993',8)
+    star(c,0,0,rays*.8,'#fff9d9',8)
   }
   oval(c,0,0,16,16,'#231746','#211237',4)
   oval(c,0,0,16,16,null,done?'#fff5bd':rim,1.8)
@@ -49,6 +54,10 @@ export function skyStar(c:Ctx,x:number,y:number,r:number,color:string,done:boole
   path(c,jewel,vertical(c,-13,26,mix(color,.54),color,mix(color,-.14)),done?'#ffffe7':'#f4e8ffce',1.3)
   path(c,'M0 -12V0L-11 -2L-3 -4Z','#ffffff7d')
   path(c,'M0 0L7 11L0 7L-7 11Z','#24153833')
-  if(done){star(c,0,0,9,'#fffcd4');star(c,14,-13,6,'#fff') }
+  if(done){
+    star(c,0,0,9,'#fffcd4')
+    const k=Math.min(1,bound/(26*s))
+    star(c,14*k,-13*k,6*k,'#fff')
+  }
   c.restore()
 }

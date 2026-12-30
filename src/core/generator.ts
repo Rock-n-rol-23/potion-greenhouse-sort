@@ -9,6 +9,18 @@ import type { Difficulty, Flask, Level, Mechanic, Moon, Move } from './state'
 
 const { capacity, introduce } = config
 const mechanics = Object.keys(introduce) as Mechanic[]
+const shortLevels = [...Object.values(introduce), ...config.shortBreaks]
+
+type Tuning = {
+  maxMoves?: number
+  forcePair?: boolean
+  swap?: number[]
+  layerSwap?: number[]
+  frozen?: number | null
+  removeCurtain?: boolean
+}
+const tuning: Record<number, Tuning> = config.tuning
+
 export function difficultyFor(id: number): Difficulty {
   if (id <= config.tutorialCount) return 'tutorial'
   if (Object.values(introduce).includes(id)) return 'easy'
@@ -127,12 +139,14 @@ function candidate(id: number, difficulty: Difficulty, random: () => number) {
   const cuts = Math.min(n * (capacity - 1), int(Math.max(n, min), max))
   const board = scramble(colors, empty, cuts, random)
   const indicesByChance = permute(indices(n), random)
-  const obstacles = mechanics.filter(m =>
-    id === introduce[m] || id === config.allMechanicsLevel ||
-    (!Object.values(introduce).includes(id) && id > introduce[m] &&
-      random() < config.mechanicProbability[tough ? 'tough' : 'standard'])
-  )
-  if (!obstacles.length) obstacles.push('hidden')
+  const tune = tuning[id]
+  const chance = config.mechanicProbability[tough ? 'tough' : 'standard']
+  const obstacles = mechanics.filter(m => id === introduce[m] || tune?.forcePair ||
+    (!shortLevels.includes(id) && id > introduce[m] && random() < chance))
+  // The published final band has four RNG slots. Consume its spare roll and,
+  // if selected, its placement roll so later draws keep the same seed layout.
+  const spare = range.reserveSlot && (config.shortBreaks.includes(id) || tune?.forcePair || random() < chance)
+  if (!obstacles.length && !spare) obstacles.push('hidden')
   for (const m of obstacles) {
     const i = indicesByChance.pop()!
     if (m === 'hidden') {
@@ -148,12 +162,31 @@ function candidate(id: number, difficulty: Difficulty, random: () => number) {
       board[i].curtain = available[int(0, available.length - 1)]
     }
     if (m === 'frozen') board[i].frozen = true
-    if (m === 'fixedColor') {
-      const movable = board.filter(f => f.layers.length && !f.curtain && !f.frozen)
-      board[n].fixedColor = movable[int(0, movable.length - 1)].layers[capacity - 1]
-    }
   }
+  if (spare) random()
   return permute(board, random)
+}
+
+// Small authored edits preserve the campaign's optimal lengths and numbered
+// star order. Apply them before any solver or deadlock checks.
+function retune(board: Flask[], tune: Tuning) {
+  if (tune.removeCurtain) for (const f of board) delete f.curtain
+  if (tune.frozen !== undefined) {
+    for (const f of board) delete f.frozen
+    if (tune.frozen !== null) board[tune.frozen].frozen = true
+  }
+  if (tune.layerSwap) {
+    const [i, a, j, b] = tune.layerSwap
+    const left = board[i].layers, right = board[j].layers
+    if (left[a] === undefined || right[b] === undefined) return false
+    ;[left[a], right[b]] = [right[b], left[a]]
+  }
+  if (tune.swap) {
+    const [a, b] = tune.swap
+    if (!board[a] || !board[b]) return false
+    ;[board[a], board[b]] = [board[b], board[a]]
+  }
+  return true
 }
 
 export function generate(id: number): Level {
@@ -162,20 +195,32 @@ export function generate(id: number): Level {
   const difficulty = difficultyFor(id)
   const manual = id <= designs.length
   const [min, max] = config.moves[difficulty]
+  const tune = tuning[id]
+  const moon = moons.fullLevels.includes(id) || moons.cycleLevels.includes(id)
+  const slots = config.maxObstacleTypes - Number(moon)
   for (let attempt = 0; attempt < (manual ? 1 : config.maxCandidates); attempt++) {
     const board = manual ? handcrafted(id) : candidate(id, difficulty, random)
+    if (tune && !retune(board, tune)) continue
+    // The moon needs concealed layers. Otherwise preserve positional obstacles.
+    const active = mechanics.filter(m => board.some(f => !!f[m]))
+    if (moon && !active.includes('hidden')) continue
+    while (active.length > slots) {
+      const drop = moon ? active.pop()! : active.shift()!
+      for (const f of board) delete f[drop]
+    }
     if (board.some(complete)) continue
-    if (id <= config.earlyDeadlockCheckThrough && earlyTrap(board)) continue
+    // Original level 57 intentionally remains the rescue regression fixture.
+    if (!config.earlyDeadlockExceptions.includes(id) && earlyTrap(board)) continue
     const path = solve(board, config.candidateBudget, 'astar')
-    if (!path || path.length < min || path.length > max) continue
-    if (Object.values(introduce).includes(id) && path.length > config.onboardingMaxMoves) continue
-    if (Object.values(introduce).some(n => Math.abs(id - n) === 1) && path.length <= config.onboardingMaxMoves) continue
+    if (!path || path.length < min || path.length > (tune?.maxMoves ?? max)) continue
+    if (shortLevels.includes(id) && path.length > config.onboardingMaxMoves) continue
+    if (shortLevels.some(n => Math.abs(id - n) === 1) && path.length <= config.onboardingMaxMoves) continue
     // Independently certify the accepted candidate by breadth-first search.
     const shortest = solve(board, config.stateLimit, 'bfs')
     if (!shortest || shortest.length !== path.length) continue
     return withMoon({
       id, seed, difficulty, handcrafted: manual,
-      mechanics: mechanics.filter(m => board.some(f => !!f[m])),
+      mechanics: active,
       flasks: board, solutionLength: path.length, par: path.length + config.parAllowance
     })
   }

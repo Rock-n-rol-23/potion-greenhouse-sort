@@ -39,25 +39,27 @@ export function moonText(g:Game){
   const n=cycle?span:span===1?phaseLength:span-1
   const turns=n===1?tr('1 ход','1 move','1 jogada'):tr(n+' хода',n+' moves',n+' jogadas')
   const change=tr('через ','in ','em ')+turns
-  const next=!cycle?tr('Полнолуние','Full moon','Lua cheia'):
+  const repeat=!cycle&&g.phase==='full'
+  const next=repeat?tr('Снова полнолуние','Full moon again','Lua cheia de novo'):
+    !cycle?tr('Полнолуние','Full moon','Lua cheia'):
     g.phase==='new'?tr('Светлая луна','Bright moon','Lua clara'):tr('Новолуние','New moon','Lua nova')
   const remaining=cycle&&g.phase==='new'&&n>1
   const forecast=remaining?tr('Новолуние: ещё '+turns,'New moon: '+turns+' left','Lua nova: faltam '+turns):next+' '+change
   const detail=remaining?tr('Ещё '+turns,turns+' left','Faltam '+turns):
-    !cycle&&g.phase==='full'?tr('Снова '+change,'Again '+change,'Outra '+change):undefined
-  return {k,elapsed,title,n,forecast,next,change,detail}
+    repeat?forecast:undefined
+  return {k,elapsed,title,n,forecast,next,change,detail,repeat}
 }
 
 // On small displays the numeral and the three progress dots stay visible,
 // including during a manual hint. More room adds the whole six-move rhythm.
 export function moonClock(c:Ctx,g:Game,box:Bounds,t:number){
   const {x,y,w,h}=box,left=x-w/2,top=y-h/2
-  const {k,elapsed,title,n,forecast,next,change,detail}=moonText(g)
+  const {k,elapsed,title,n,forecast,next,change,detail,repeat}=moonText(g)
   const turn=clamp((t-g.phaseChangedAt)/motion.moonTurn)
   const flash=Math.sin(turn*Math.PI),dark=g.phase==='new',full=g.phase==='full'
   const compact=w<116||h<36,wide=!compact&&h>82
-  const r=wide?Math.min(19,h*.175):Math.min(h*.36,15)
-  const mx=left+r+(wide?13:6),my=wide?top+r+6:y
+  const r=wide?Math.min(19,h*.175):Math.min(h*.32,15)
+  const mx=left+r+(wide?13:6),my=wide?top+r+6:compact?y:y-2
   const edge=dark?'#8bc9ff':full?'#fff2a8':'#f8c46e'
   rect(c,left,top+2,w,h,14,'#100f26',ink,1.5)
   rect(c,left,top,w,h,14,vertical(c,top,h,dark?'#293865':'#41386a','#171836'),edge,1.4)
@@ -71,7 +73,7 @@ export function moonClock(c:Ctx,g:Game,box:Bounds,t:number){
   moonIcon(c,0,0,r,g.phase)
   c.restore()
   const cx=(mx+r+left+w-3)/2
-  const rhythm=!compact&&h>=46
+  const rhythm=!compact&&h>=46&&(!repeat||wide)
   if(rhythm){
     const stride=Math.min(13,(w-r*2-28)/(phaseLength*2))
     for(let i=0;i<phaseLength*2;i++){
@@ -87,12 +89,19 @@ export function moonClock(c:Ctx,g:Game,box:Bounds,t:number){
   }else if(wide){
     const by=top+2*r+16
     label(c,title,x,by,Math.min(17,w/8),edge,w-9)
-    if(w>173||detail){
+    if(!repeat&&(w>173||detail)){
       label(c,detail??forecast,x,(by+top+h)/2,14,'#e7f4ff',w-10,600)
     }else{
       label(c,next,x,by+16,13,'#d1e6fa',w-8,600)
       label(c,change,x,by+31,13,'#f2fbff',w-8,700)
     }
+  }else if(repeat){
+    // Keep both halves of the forecast readable alongside the disc during
+    // the two-line lesson, even when the clock is only 37px high.
+    const caption=h>=46,space=w-r*2-18
+    if(caption)label(c,title,cx,y-15,14,edge,space)
+    label(c,next,cx,caption?y:y-7.5,13,caption?'#d1e6fa':edge,space,600)
+    label(c,change,cx,caption?y+15:y+7.5,13,'#f2fbff',space,700)
   }else{
     label(c,title,cx,rhythm?y-h*.30:y-9,14,edge,w-r*2-19)
     label(c,detail??forecast,cx,rhythm?y:y+8,13,'#ecfaff',w-r*2-17,600)

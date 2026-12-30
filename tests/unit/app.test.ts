@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { Game, levels } from '../../src/app'
 import { today } from '../../src/core/daily'
 import { balance } from '../../src/core/economy'
-import { loadLocal, newSave } from '../../src/core/save'
+import { loadLocal, newSave, PREVIOUS_KEY, saveLocal } from '../../src/core/save'
 import { solve } from '../../src/core/solver'
 import type { Move } from '../../src/core/state'
 import { Local } from '../../src/platform/local'
@@ -35,7 +35,7 @@ function enter(level: number, demo = false) {
   const save = newSave('ru')
   save.lastVisitDate = today()
   save.level = level
-  save.seen = ['hidden', 'curtain', 'frozen', 'fixedColor']
+  save.seen = ['hidden', 'curtain', 'frozen']
   const game = new Game(new Local(), save)
   if (game.screen === 'home') game.act('play')
   return game
@@ -70,6 +70,32 @@ async function completeAd(game: Game) {
 }
 
 describe('Game taps and animation boundaries', () => {
+  it.each(['ru','en','pt-BR'] as const)('explains a closed curtain and restores it on undo in %s',lang=>{
+    const g=enter(18)
+    g.save.settings.lang=lang
+    const text=lang==='ru'?'Собери колбу этого цвета — штора откроется':
+      lang==='en'?'Complete a flask of this colour to open the curtain':'Complete um frasco desta cor para abrir a cortina'
+    const closed=g.board.findIndex(f=>f.curtain)
+    const color=g.board[closed].curtain!
+    for(const selected of [-1,6]){
+      if(selected>=0)g.tapFlask(selected)
+      g.tapFlask(closed)
+      expect(g.shake).toBe(closed)
+      expect(g.shakenAt).toBe(performance.now())
+      expect(g.state()).toMatchObject({toast:text,moves:0,selected,board:g.level.flasks})
+    }
+    g.tapFlask(4)
+    step(g,motion.pour)
+    expect(g.board[closed].curtain).toBe(color)
+    move(g,{from:0,to:6})
+    expect(g.board[closed].curtain).toBeFalsy()
+    expect(g.litStars.get(color)).toBe(performance.now())
+    step(g,motion.dropFlight/2)
+    g.act('undo')
+    expect(g.board[closed].curtain).toBe(color)
+    expect(g.litStars.has(color)).toBe(false)
+  })
+
   it('toggles selection, switches source, shakes a sealed target and spends no invalid turns', () => {
     const g = enter(2)
     g.act('flask1')
@@ -205,6 +231,26 @@ describe('Game history and spending', () => {
 })
 
 describe('Game campaign, daily and ads', () => {
+  it('resumes old profiles on the same late campaign board, with rewards and settings intact',()=>{
+    for(let level=46;level<=72;level++){
+      const original={...newSave('pt-BR'),level,lastVisitDate:today(),letters:[8,16,24],sparks:35,
+        seen:['hidden','curtain','frozen','retired'],meta:8,familiars:['firefly','hedgehog'],
+        boosters:{hint:4,undo:9,extraFlask:0},constellationLevels:[4,12],updatedAt:level}
+      original.settings.languageChosen=true
+      const {sparks,...v1}=original
+      localStorage.setItem(PREVIOUS_KEY,JSON.stringify({...v1,version:1,seeds:sparks}))
+      const loaded=loadLocal()!
+      expect(loaded).toEqual(original)
+      const g=new Game(new Local(),loaded)
+      g.act('play')
+      expect(g.screen).toBe('play')
+      expect(g.level.id).toBe(level)
+      expect(g.board).toEqual(levels[level-1].flasks)
+      saveLocal(g.save)
+      expect(loadLocal()).toEqual({...original,updatedAt:g.save.updatedAt})
+    }
+  })
+
   it('plays every level through Game, with one tutorial per mechanic, then replays without farming', async () => {
     const g = new Game(new Local(), newSave('en'))
     const cards: number[] = []
@@ -227,7 +273,7 @@ describe('Game campaign, daily and ads', () => {
         expect(g.level.id).toBe(4)
       }
     }
-    expect(cards).toEqual([8, 12, 16, 18, 32, 46])
+    expect(cards).toEqual([8, 12, 16, 18, 32])
     expect(chests).toEqual(Array.from({ length: 14 }, (_, i) => 5 * (i + 1)))
     expect(g.screen).toBe('home')
     expect(g.atEnd).toBe(true)

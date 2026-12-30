@@ -52,14 +52,15 @@ describe('lunar turn rules', () => {
     expect(next).toEqual(pour(board, 0, 1))
   })
 
-  it('stacks lunar restrictions with seals, curtains and ice while permitting normal unlocks', () => {
-    const board = [{ ...lunar(2), frozen: true, curtain: 1, fixedColor: 2 }, ordinary(1, 1), ordinary(1, 1), ordinary(3)]
+  it.each([{frozen:true}, {curtain:1}])('keeps a lunar flask closed after unlocking %o during new moon', lock => {
+    const board = [{ ...lunar(2), ...lock }, ordinary(1, 1), ordinary(1, 1), ordinary(3)]
     expect(canSelect(board[0], cycle, 1)).toBe(false)
     const thawed = pour(board, 2, 1, cycle, 3)
-    expect(thawed[0]).toMatchObject({ frozen: false, curtain: 0, lunar: true })
+    expect(thawed[0].frozen).toBeFalsy()
+    expect(thawed[0].curtain).toBeFalsy()
+    expect(thawed[0].lunar).toBe(true)
     expect(canSelect(thawed[0], cycle, 4)).toBe(false)
     expect(canSelect(thawed[0], cycle, 6)).toBe(true)
-    expect(amount([{ ...lunar(), fixedColor: 2 }, ordinary(3)], 1, 0, cycle, 6)).toBe(0)
   })
 })
 

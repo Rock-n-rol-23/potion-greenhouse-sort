@@ -23,10 +23,10 @@ export function layout(w:number,h:number,n:number,count:number,extraStatus=false
   // All three lessons, even with both extra flasks, fit in a single row.
   // Reserve two lines for landscape, three on narrower phones. The field
   // must stay still throughout the pour, when the tutorial temporarily hides.
-  // Keep the lunar clock and stars in place while the lesson appears and
-  // disappears. Short landscape boards need a second, compact line below them.
-  const lunarStrip=rail&&extraStatus?Math.min(100,h*.29):0
-  const minStatus=Math.max(lunarStrip,sizes.length===1?(rail?74:94):40)
+  // Landscape needs room for a number above each star. Moon lessons and
+  // the first combo also need an instruction underneath the whole chain.
+  const railStatus=rail?Math.min(extraStatus?116:69,h*(extraStatus?.30:.18)):0
+  const minStatus=Math.max(railStatus,sizes.length===1?(rail?74:94):40)
   const statusH=tight?Math.max(minStatus,Math.min(h*.15,86)):clamp(h*.18,105,triple?105:158)
   const guideBottom=head+statusH-11, spacing=Math.min(73,(width-30)/count)
   const stars=Array.from({length:count},(_,i)=>w/2+spacing*(i-(count-1)/2))

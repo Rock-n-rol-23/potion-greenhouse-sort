@@ -20,13 +20,22 @@ try {
     const viewport = { width, height }
     console.log('Checking', viewport)
     await scenario(url, viewport, null, campaign)
-    for (const [level, flag] of [[8, 'hidden'], [18, 'curtain'], [32, 'frozen'], [46, 'fixedColor']]) {
+    for (const [level, flag] of [[8, 'hidden'], [18, 'curtain'], [32, 'frozen']]) {
       await scenario(url, viewport, level, helpers => mechanic(helpers, level, flag))
     }
     await scenario(url, viewport, 57, noMoves)
     await scenario(url, viewport, 10, menus)
     await scenario(url, viewport, 10, hintsAndTraining)
     if (width===375) {
+      // An embed may initially be narrower than its numbered constellation.
+      // Loading must finish even then, and the first real resize must paint it.
+      await scenario(url,viewport,47,async ({page,board})=>{
+        await page.setViewportSize({width:32,height:64})
+        await page.reload()
+        await page.waitForFunction(()=>!!window.__pgs)
+        await page.setViewportSize(viewport)
+        await board()
+      })
       await scenario(url,{width:640,height:360},10,menus)
       await scenario(url,{width:320,height:480},null,language)
     }

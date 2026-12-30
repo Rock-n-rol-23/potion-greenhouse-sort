@@ -217,14 +217,15 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       }
       const [title,body]={
         hidden:[tr('Скрытый слой','Hidden layer','Camada oculta'),tr('Перелей верхнее зелье, чтобы узнать цвет под ним.','Pour off the top layer to reveal the colour underneath.','Despeje a camada de cima para ver a cor de baixo.')],
-        curtain:[tr('Волшебная штора','Magic curtain','Cortina mágica'),tr('Собери полную колбу цвета значка, чтобы открыть штору.','Complete a flask matching the seal to open this curtain.','Encha um frasco com a cor do símbolo para abrir a cortina.')],
+        curtain:[tr('Волшебная штора','Magic curtain','Cortina mágica'),tr('Собери колбу цвета капли — штора откроется.',
+          'Complete a flask the colour of the drop to open the curtain.',
+          'Complete um frasco da cor da gota para abrir a cortina.')],
         frozen:[tr('Ледяная колба','Frozen flask','Frasco congelado'),tr('Собери соседнюю колбу слева или справа, чтобы растопить лёд.','Complete the flask to the left or right to melt the ice.','Complete o frasco à esquerda ou à direita para derreter o gelo.')],
-        fixedColor:[tr('Цветная печать','Colour seal','Selo de cor'),tr('В эту колбу можно наливать только зелье цвета печати.','Only potion matching the seal can enter this flask.','Este frasco só aceita poções da cor do selo.')]
       }[kind]
       const p=panel(title,385,231)
       const f=g.board.find(f=>kind==='hidden'?f.hidden?.some(Boolean):!!f[kind])
       oval(c,0,159,73,78,'#274b54','#dfac58',3)
-      if(f)flask(c,f,{x:0,y:158,w:42,h:132},false)
+      if(f)flask(c,f,{x:0,y:158,w:42,h:132},kind==='curtain'&&g.showSymbols)
       p.right()
       p.paragraph(body,273,16)
       p.button('close',ok,335)

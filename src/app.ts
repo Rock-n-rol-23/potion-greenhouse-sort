@@ -260,10 +260,10 @@ export class Game {
         if(!this.teaching)this.say(ru,en,pt)
       }
       if(target.frozen)invalid('frozen','Сначала растопи лёд','Melt the ice first','Derreta o gelo primeiro')
-      else if(target.curtain)invalid('curtain','Сначала открой штору','Open the curtain first','Abra a cortina primeiro')
+      else if(target.curtain)invalid('curtain','Собери колбу этого цвета — штора откроется',
+        'Complete a flask of this colour to open the curtain','Complete um frasco desta cor para abrir a cortina')
       else if(target.layers.length===target.capacity)invalid('full','Колба заполнена','This flask is full','O frasco está cheio')
       else if(from<0&&!target.layers.length)invalid('empty','Колба пустая — выбери колбу с зельем','Empty flask — choose one with potion','Frasco vazio. Escolha um com poção')
-      else if(target.fixedColor&&target.fixedColor!==this.board[from]?.layers.at(-1))invalid('seal','Нужен цвет печати','Match the seal colour','Use a cor do selo')
       else invalid('different_color','Сверху другой цвет','Different colour on top','A cor do topo é diferente')
     }
     // As before, a selectable, incompatible target becomes the new source.

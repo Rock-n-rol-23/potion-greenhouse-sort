@@ -51,7 +51,7 @@
 
 **Об игре**
 
-Однажды ночью астроном заметил, что в небе погасла звезда. Через мгновение в дверь обсерватории постучали. Узнай, кто пришёл к нему с пустой колбой! Собирай по четыре слоя одного цвета, получай искры и зажигай звёзды в двух созвездиях. В 72 головоломках тебя ждут скрытые слои, шторы, лёд и цветные печати. Играй без таймера и возвращайся за новым зельем дня.
+Однажды ночью астроном заметил, что в небе погасла звезда. Через мгновение в дверь обсерватории постучали. Узнай, кто пришёл к нему с пустой колбой! Собирай по четыре слоя одного цвета, получай искры и зажигай звёзды в двух созвездиях. В 72 головоломках тебя ждут скрытые слои, шторы, лёд и смена фаз луны. Играй без таймера и возвращайся за новым зельем дня.
 
 **Как играть**
 
@@ -71,7 +71,7 @@ Sort potions by colour and light up the stars above a moonlit bay.
 
 **About**
 
-The astronomer saw a star go out. A moment later, someone knocked on the observatory door. Who brought an empty flask in the middle of the night? Collect four layers of the same colour, earn sparks and light up two constellations. Uncover hidden layers, unlock curtains, melt ice and match magical seals across 72 puzzles. Take your time and come back for the daily brew.
+The astronomer saw a star go out. A moment later, someone knocked on the observatory door. Who brought an empty flask in the middle of the night? Collect four layers of the same colour, earn sparks and light up two constellations. Uncover hidden layers, unlock curtains, melt ice and follow the phases of the moon across 72 puzzles. Take your time and come back for the daily brew.
 
 **How to play**
 

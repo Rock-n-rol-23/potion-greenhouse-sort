@@ -24,7 +24,7 @@ export function canonical(board: Flask[], moon?: Moon, moves = 0): string {
     }
     const position = (pinned & (1 << i)) ? i + 1 : 0
     parts.push(String.fromCharCode(
-      (position << 12) | (f.capacity << 9) | (+!!f.frozen << 8) | ((f.curtain || 0) << 4) | (f.fixedColor || 0),
+      (position << 12) | (f.capacity << 9) | (+!!f.frozen << 8) | (f.curtain || 0),
       // The high ten layer bits leave room for an immutable vessel marker.
       (value >>> 10) | (f.lunar ? 1024 : 0), value & 1023
     ))
@@ -101,12 +101,11 @@ export function solve(
 
 /**
  * Regroup exposed partial flasks first: several gaps may add up to one usable
- * empty flask. This matters when the only empty one is fixed to a sealed colour.
- * Keep masks, fixed vessels and completed potions in place.
+ * empty flask. Keep masks, locked vessels and completed potions in place.
  */
 function regroup(board: Flask[], random: () => number): Flask[] {
   const partial = permute(board.flatMap((f, i) =>
-    f.layers.length < f.capacity && !f.fixedColor && !f.hidden && canSelect(f) ? [i] : []
+    f.layers.length < f.capacity && !f.hidden && canSelect(f) ? [i] : []
   ), random)
   const pool = permute(partial, random).flatMap(i => board[i].layers)
   const next = board.slice()
@@ -115,7 +114,7 @@ function regroup(board: Flask[], random: () => number): Flask[] {
 }
 
 export function shuffle(board: Flask[], random = Math.random, moon?: Moon, moves = 0): Flask[] {
-  const pool = board.flatMap(f => complete(f) || f.fixedColor ? [] : f.layers)
+  const pool = board.flatMap(f => complete(f) ? [] : f.layers)
   const seen = new Set([canonical(board)])
   for (let attempt = 0; attempt < config.maxShuffleAttempts; attempt++) {
     const packed = regroup(board, random)
@@ -124,7 +123,7 @@ export function shuffle(board: Flask[], random = Math.random, moon?: Moon, moves
       const mixed = permute(pool, random)
       let start = 0
       next = (attempt % 3 === 1 ? packed : board).map((f, i) => {
-        if (complete(board[i]) || f.fixedColor) return f
+        if (complete(board[i])) return f
         const layers = mixed.slice(start, start + f.layers.length)
         start += layers.length
         return { ...f, layers }

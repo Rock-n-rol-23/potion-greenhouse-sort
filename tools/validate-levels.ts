@@ -9,6 +9,7 @@ import type { Level, Mechanic } from '../src/core/state'
 
 const levels = source.levels as Level[]
 const { introduce, seedBase, capacity, paletteSize } = config
+const flaskFields = new Set(['capacity', 'layers', 'lunar', ...Object.keys(introduce)])
 const seen = new Set<string>()
 function validate(level: Level, index: number) {
   const { id, difficulty, seed, flasks, solutionLength, par, moon } = level
@@ -26,6 +27,7 @@ function validate(level: Level, index: number) {
   check(within(flasks.filter(f => !f.layers.length).length, range.empty), 'empty count')
   const counts = new Map<number, number>()
   for (const f of flasks) {
+    check(Object.keys(f).every(key => flaskFields.has(key)), 'unknown flask field')
     check(f.capacity === capacity && f.layers.length <= capacity && !complete(f), 'initial fill')
     check(!f.hidden || (f.hidden.length === f.layers.length && !f.hidden.at(-1)
       && f.hidden.every(value => typeof value === 'boolean')), 'hidden mask')
@@ -40,7 +42,6 @@ function validate(level: Level, index: number) {
   check([...counts.values()].every(n => n === capacity), 'color volume')
   for (const f of flasks) {
     if (f.curtain) check(counts.has(f.curtain), 'unknown curtain color')
-    if (f.fixedColor) check(counts.has(f.fixedColor), 'unknown fixed color')
   }
   const expected: Mechanic[] = []
   for (const m of Object.keys(introduce) as Mechanic[]) {
@@ -55,6 +56,7 @@ function validate(level: Level, index: number) {
         'mechanic should be easier than adjacent puzzles')
     }
   }
+  check(expected.length + Number(!!moon) <= config.maxObstacleTypes, 'too many obstacle types')
   assert.deepEqual(level.mechanics, expected, 'Mechanic list for level ' + id)
   const mode = moons.fullLevels.includes(id) ? 'full' : moons.cycleLevels.includes(id) ? 'cycle' : undefined
   const marked = flasks.flatMap((f, i) => f.lunar ? [i] : [])
@@ -78,7 +80,7 @@ function validate(level: Level, index: number) {
   const key = canonical(flasks)
   check(!seen.has(key), 'duplicate puzzle')
   seen.add(key)
-  if (!moon && id <= config.earlyDeadlockCheckThrough) check(!earlyTrap(flasks), 'deadlock before turn three')
+  if (!moon && !config.earlyDeadlockExceptions.includes(id)) check(!earlyTrap(flasks), 'deadlock before turn three')
   const stats = { states: 0 }
   const path = solve(flasks, config.stateLimit, undefined, moon, 0, stats)
   if (moon) console.log('Level', id, moon.mode, stats.states, 'states, optimum', path?.length)
@@ -86,6 +88,7 @@ function validate(level: Level, index: number) {
 }
 
 assert.equal(source.version, 1)
+assert.equal(config.maxObstacleTypes, 2)
 assert.deepEqual(moons.fullLevels, [12, 14])
 assert.deepEqual(moons.cycleLevels, [16])
 assert.equal(levels.length, config.levels)

@@ -2,11 +2,44 @@ import { describe, expect, it } from 'vitest'
 import source from '../../src/config/levels.json'
 import { amount, canSelect, complete, deadlock, pour, won } from '../../src/core/rules'
 import { canonical, shuffle, solve } from '../../src/core/solver'
-import { rows, type Flask } from '../../src/core/state'
+import { rows, type Flask, type Level } from '../../src/core/state'
 import { neighbours } from '../../src/core/mechanics'
 import { rng } from '../../src/core/rng'
+import { comboTargets } from '../../src/core/constellation'
+import { earlyTrap } from '../../src/core/generator'
 
 const f = (...layers: number[]): Flask => ({ capacity: 4, layers })
+
+describe('campaign obstacles', () => {
+  it('allows only the current flask fields and at most two obstacle types, including moon phases', () => {
+    const allowed = new Set(['capacity', 'layers', 'hidden', 'curtain', 'frozen', 'lunar'])
+    for (const level of source.levels as Level[]) {
+      const { flasks, id } = level
+      expect(flasks.every(f => Object.keys(f).every(k => allowed.has(k))), 'level ' + id).toBe(true)
+      const active = (['hidden', 'curtain', 'frozen'] as const).filter(key => flasks.some(f =>
+        key === 'hidden' ? f.hidden?.some(Boolean) : !!f[key]))
+      expect(level.mechanics, 'level ' + id).toEqual(active)
+      expect(active.length + Number(!!level.moon), 'level ' + id).toBeLessThanOrEqual(2)
+    }
+  })
+
+  // Baseline from the 1.4.0 campaign. Targets depend on solver tie-breaking,
+  // so checking optimum lengths alone cannot catch a change to their order.
+  it.each([
+    [44, 9, [11, 6, 10]], [46, 10, [12, 10, 5]], [48, 21, [5, 11, 9]],
+    [52, 15, [12, 10, 4]], [53, 21, [1, 3, 6]], [54, 14, [10, 5, 12]],
+    [55, 28, [5, 4, 6]], [58, 22, [9, 12, 1]], [59, 11, [6, 12, 7]],
+    [60, 31, [8, 9, 1]], [61, 11, [10, 4, 1]], [64, 15, [11, 8, 12]],
+    [65, 22, [2, 3, 11]], [66, 9, [2, 5, 4]], [67, 14, [8, 2, 9]],
+    [68, 22, [5, 12, 2]], [69, 15, [9, 2, 6]], [72, 13, [7, 4, 8]],
+  ] as const)('level %i retains its optimum, par and combo, with no early dead end', (id, optimum, targets) => {
+    const level = source.levels[id - 1] as Level
+    expect(earlyTrap(level.flasks, 2, level.moon)).toBe(false)
+    expect(level.solutionLength).toBe(optimum)
+    expect(level.par).toBe(optimum + 3)
+    expect(comboTargets(level)).toEqual(targets)
+  })
+})
 
 describe('legal pours', () => {
   it('moves the entire visible run into an empty flask', () => {
@@ -85,13 +118,6 @@ describe('mechanics', () => {
     expect(next[4].frozen).toBe(true)
     expect(pour([ice, f(1, 1), f(1, 1)], 2, 1)[0].frozen).toBe(false)
   })
-  it('restricts even an empty fixed target, without blocking outgoing pours', () => {
-    const board = [f(1), f(2), { ...f(), fixedColor: 2 }]
-    expect(amount(board, 0, 2)).toBe(0)
-    const next = pour(board, 1, 2)
-    expect(next[2].layers).toEqual([2])
-    expect(pour(next, 2, 1)).toEqual(board)
-  })
 })
 
 describe('history, solver and rescue', () => {
@@ -115,12 +141,12 @@ describe('history, solver and rescue', () => {
     expect(board).toEqual(original)
     expect(start).toEqual(original)
   })
-  it('canonicalizes ordinary permutations but protects ice adjacency, hidden and fixed flags', () => {
+  it('canonicalizes ordinary permutations but protects ice adjacency, hidden layers and curtain keys', () => {
     const a = f(1, 2), b = f(2), ice = { ...f(3), frozen: true }
     expect(canonical([a, b])).toBe(canonical([b, a]))
     expect(canonical([a, b, ice])).not.toBe(canonical([b, a, ice]))
     expect(canonical([a])).not.toBe(canonical([{ ...a, hidden: [true, false] }]))
-    expect(canonical([b])).not.toBe(canonical([{ ...b, fixedColor: 2 }]))
+    expect(canonical([b])).not.toBe(canonical([{ ...b, curtain: 2 }]))
     expect(solve([f(1, 1), f(1, 1)], 1)).toBeNull()
   })
   it('rescues a real deadlock with a verified solution and identical color volumes', () => {
@@ -134,15 +160,6 @@ describe('history, solver and rescue', () => {
     const path = solve(next)!
     expect(path).toBeTruthy()
     expect(won(path.reduce((board, m) => pour(board, m.from, m.to), next))).toBe(true)
-  })
-  it('recovers when the only empty flask accepts an already sealed colour', () => {
-    const stuck = pour(pour(source.levels[60].flasks, 7, 11), 6, 7)
-    expect(deadlock(stuck)).toBe(true)
-    const next = shuffle(stuck, rng(123))
-    expect(next[4]).toBe(stuck[4])
-    expect(next[7]).toBe(stuck[7])
-    expect(next.flatMap(x => x.layers).sort()).toEqual(stuck.flatMap(x => x.layers).sort())
-    expect(solve(next)).toBeTruthy()
   })
   it('returns the original board unchanged when no verified shuffle exists', () => {
     const stuck = [f(1, 2, 1, 2), f(2, 1, 2, 1)]

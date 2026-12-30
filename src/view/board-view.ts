@@ -9,7 +9,7 @@ import {drawRoute,sparkles,comboStatus} from './constellation'
 import {pointAtFlask} from './moon-view'
 import {clamp,glow,label,ink,oval,palette,path,rect,spark,star,tau,vertical,type Ctx} from './paint'
 import {skyRoute,shelf} from './night-sky'
-import {flask} from './flask-view'
+import {flask,keyDrop} from './flask-view'
 import motion from '../config/motion.json'
 
 function coin(c:Ctx,x:number,y:number,r:number,colors:string[]){
@@ -109,12 +109,15 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
     if(room||t>=g.toastUntil){
       // Each completed colour lights one point in this level's constellation.
       const nodes=skyRoute(c,stars,guideBottom,h,starScale)
-      drawRoute(c,g,t,nodes,top,guideBottom)
+      drawRoute(c,g,t,nodes)
     }
   }
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
   const passed=p?t-p.start:0
   const progress=clamp((passed-motion.approach)/(motion.pour-motion.approach-motion.return))
+  // Unlocking is immediate in the rules. Reuse the completion clock so
+  // undo, restart and resize cannot leave a stray curtain or a flying drop.
+  const flights:{from:number,to:number,color:number,progress:number}[]=[]
   for(let i=0;i<spots.length;i++){
     const b=spots[i],f=fs[i]
     btn['flask'+i]??=hits[i]
@@ -126,15 +129,35 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
     const completed=t-(g.litStars.get(f.layers[0])??-Infinity)
     const reveal=(t-g.revealedAt)/motion.reveal
     const vol=p?.to===i?f.layers.length+p.count*progress:undefined
+    let opening
+    const key=g.level.flasks[i]?.curtain
+    if(key&&!f.curtain&&selected!==i&&p?.to!==i){
+      const age=t-(g.litStars.get(key)??-Infinity)
+      if(age<motion.dropFlight+motion.curtainOpen){
+        opening={color:key,progress:clamp((age-motion.dropFlight)/motion.curtainOpen)}
+        const from=fs.findIndex(a=>complete(a)&&a.layers[0]===key)
+        if(from>=0&&age<motion.dropFlight)flights.push({from,to:i,color:key,progress:age/motion.dropFlight})
+      }
+    }
     if(selected===i&&!guide)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
     flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift},symbols,{
-      moonLight,moonLid,lights,angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
+      opening,moonLight,moonLid,lights,angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
       reveal:g.lastReveal===i&&reveal<1?reveal:undefined
     })
     if(f.lunar&&g.moonLesson==='soon'&&!p&&!g.hint){
       pointAtFlask(c,{...b,y:b.y-lift},w,t)
     }
     if(complete(f))sparkles(c,b.x,b.y-b.h*.48,(completed-motion.cork)/motion.spark)
+  }
+  for(const {from,to,color,progress} of flights){
+    const a=spots[from],b=spots[to]
+    const u=progress*progress*(3-2*progress)
+    const x=a.x+(b.x-a.x)*u, start=a.y-a.h*.36
+    const y=start+(b.y-start)*u-4*u*(1-u)*Math.min(80,a.h*.58)
+    c.save();c.translate(x,y)
+    glow(c,0,0,26,'#fff1a6cc')
+    keyDrop(c,color,12+12*u,symbols)
+    c.restore()
   }
   if(p){
     const a=spots[p.from],b=spots[p.to]
