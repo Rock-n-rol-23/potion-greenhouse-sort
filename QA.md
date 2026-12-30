@@ -1,4 +1,12 @@
-# Луновар 1.4.0 · Проверка веб-релиза
+# Луновар 1.5.0 · Проверка веб-релиза
+
+[Играть на GitHub Pages](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/?v=1.5.0) · [Проверки и публикации ветки](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/workflows/deploy.yml?query=branch%3Afeature%2Fgreenhouse-mvp)
+
+- На уровне 18 капля и ткань шторы совпадают по цвету с нужным зельем. При сборе колбы этого цвета капля летит к шторе, и штора открывается.
+- На уровне 46 нет вводной карточки. Сохранения с прежних уровней с печатью сохраняют номер уровня и прогресс. На каждом уровне не больше двух видов препятствий.
+- На уровнях 47 и 67 номера рядом со звёздами помещаются на экране. На уровнях 12 и 14 прогноз указывает, через сколько ходов снова наступит полнолуние.
+
+## Архив · проверка веб-релиза 1.4.0
 
 [Играть на GitHub Pages](https://rock-n-rol-23.github.io/potion-greenhouse-sort/lunovar/?v=1.4.0) · [Релизный коммит 0fc5ffb](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/commit/0fc5ffb199fdc96e2c6a43ae019e03a0da90e70d) · [Проверки и публикация](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52615775779) · [Генерация уровней](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/runs/52615775705)
 
