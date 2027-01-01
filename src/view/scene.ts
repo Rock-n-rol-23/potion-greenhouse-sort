@@ -68,9 +68,15 @@ export class Scene{
       if(id){g.act(id);this.invalidate()}
     })
     window.addEventListener('keydown',e=>{
-      if(e.repeat||e.key!=='Escape')return
-      const id=['pause','close','continue'].find(k=>g.buttons[k])
-      if(id){g.act(id);this.invalidate()}
+      if(e.repeat)return
+      if(e.key==='Escape'){
+        const id=['pause','close','continue'].find(k=>g.buttons[k])
+        if(id){g.act(id);this.invalidate()}
+        return
+      }
+      if(e.key==='m'||e.key==='M'||e.key==='ь'||e.key==='Ь'){
+        e.preventDefault();g.act('mute');this.invalidate()
+      }
     })
     // Safe-area variables can change independently of the window bounds.
     const stage=canvas.parentElement

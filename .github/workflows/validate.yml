@@ -1,7 +1,10 @@
 name: Verify level generation
 on:
   push:
-    branches: [feature/greenhouse-mvp]
+    branches: [feature/greenhouse-mvp, release/lunovar-1.5.0]
+    paths: ['src/core/**', 'tools/**', 'src/config/levels.json', '.github/workflows/validate.yml']
+  pull_request:
+    branches: [release/lunovar-1.5.0]
     paths: ['src/core/**', 'tools/**', 'src/config/levels.json', '.github/workflows/validate.yml']
 permissions:
   contents: read
