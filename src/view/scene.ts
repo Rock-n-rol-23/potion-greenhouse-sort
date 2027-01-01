@@ -1,8 +1,12 @@
 import {Application,CanvasSource,Graphics,Sprite,Texture} from 'pixi.js'
 import type {Game} from '../app'
-import {scenery} from './night-sky'
+import {scenery,moonSpot} from './night-sky'
 import {Fireflies,PotionLights} from './particles'
-import {board} from './board-view'
+import {MoonLight,Stardust,tintOf} from './stardust'
+import {board,type Stage} from './board-view'
+import {calm} from './calm'
+import {complete} from '../core/rules'
+import {clamp,palette} from './paint'
 import {drawUI} from '../ui/screens'
 import type {Buttons} from './layout'
 import motion from '../config/motion.json'
@@ -27,9 +31,19 @@ class Surface extends Sprite {
 export class Scene{
   private sky=new Surface()
   private lights=new Fireflies()
+  private moon=new MoonLight()
   private field=new Surface()
   private sparkle=new PotionLights()
   private shadow=new Graphics()
+  private dust=new Stardust()
+  private stage?:Stage
+  private seals=new Map<number,number>()
+  private lastVictory=-Infinity
+  private lastLevel?:Game['level']
+  private lastDrop=0
+  private hover=''
+  private pointed=false
+  private wasHome=false
   private ui=new Surface()
   private chapter=-1
   private w=0
@@ -48,7 +62,7 @@ export class Scene{
   private lastSelection=-1
   private view:Buttons={}
   constructor(private app:Application,private g:Game){
-    app.stage.addChild(this.sky,this.lights,this.field,this.sparkle,this.shadow,this.ui)
+    app.stage.addChild(this.sky,this.lights,this.moon,this.field,this.sparkle,this.shadow,this.dust,this.ui)
     const canvas=app.canvas as HTMLCanvasElement
     canvas.setAttribute('aria-label',document.title)
     canvas.addEventListener('contextmenu',e=>e.preventDefault())
@@ -60,12 +74,17 @@ export class Scene{
         return Math.abs(b.x-px)<=b.w/2&&Math.abs(b.y-py)<=b.h/2
       })
     }
-    canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')canvas.style.cursor=target(e)?'pointer':'default'})
+    const point=(id='')=>{
+      canvas.style.cursor=id?'pointer':'default'
+      if(id!==this.hover){this.hover=id;this.pointed=true}
+    }
+    canvas.addEventListener('pointermove',e=>{if(e.pointerType==='mouse')point(target(e))})
+    canvas.addEventListener('pointerleave',()=>point())
     canvas.addEventListener('pointerdown',e=>{
       if(!e.isPrimary||e.button!==0)return
       e.preventDefault();g.audio.unlock()
       const id=target(e)??(g.screen==='learn'?'close':'')
-      if(id){g.act(id);this.invalidate()}
+      if(id){g.act(id);this.hover='';this.invalidate()}
     })
     window.addEventListener('keydown',e=>{
       if(e.repeat)return
@@ -99,6 +118,7 @@ export class Scene{
     this.sparkle.x=this.offset
     scenery(this.sky.ctx,w,h,chapter);this.sky.refresh()
     this.shadow.clear().rect(0,0,w,h).fill({color:0x061925,alpha:.62})
+    this.dust.clear()
     this.invalidate()
   }
   private frame(){
@@ -113,6 +133,10 @@ export class Scene{
     const notice=!modal&&t<g.toastUntil
     const changed=g.comboBanner!==this.lastBanner||notice!==this.showingNotice||this.lastScreen!==g.screen||this.lastBoard!==g.board||this.lastSelection!==g.selected
     if(changed||this.dirty){this.paintUntil=t+motion.ignite+60;this.overlayUntil=t+motion.fly+80}
+    let sealUntil=0
+    for(const at of g.litStars.values())sealUntil=Math.max(sealUntil,Math.min(t,at)+motion.starFlight+motion.ignite+60)
+    this.paintUntil=Math.max(this.paintUntil,sealUntil)
+    const live=t<sealUntil||t-g.started<motion.transition+40||t-g.landed.at<motion.squash+motion.moonVeil
     this.lights.tick(t,this.w,h)
     // The home screen and its submenus sit directly over the night sky.
     // The field texture includes the HUD and the boosters, even in landscape.
@@ -120,31 +144,77 @@ export class Scene{
     const hand=(g.moonLesson==='watch'&&!g.moves)||g.moonLesson==='soon'
     const animate=!modal&&(g.busy||g.guideMove||(hand&&t-this.lastField>=60))
     // Paint one settled frame even if a hidden tab skipped the end of a flight.
-    if(this.field.visible&&(this.dirty||changed||this.lastField<this.paintUntil||g.pouring||animate)){
+    const settling=this.lastField<this.paintUntil&&(!modal||live||t>=this.paintUntil)
+    if(this.field.visible&&(this.dirty||changed||settling||g.pouring||animate||this.pointed&&!modal)){
       this.lastField=t
       const c=this.field.ctx
       c.clearRect(0,0,w,h)
       this.sparkle.reset()
-      this.view={};board(c,g,w,h,t,this.view,this.sparkle);this.field.refresh()
+      this.view={};this.stage=board(c,g,w,h,t,this.view,this.sparkle,this.hover);this.field.refresh()
     }
+    this.effects(t)
     this.sparkle.visible=!modal
     if(!modal)this.sparkle.tick(t)
     this.shadow.visible=modal
     this.shadow.alpha=g.onHome ? .54 : 1
     this.showingNotice=notice;this.lastBanner=g.comboBanner
     this.ui.visible=modal
-    const redrawUI=changed||this.dirty||t<this.overlayUntil||t<this.litUntil||
+    const redrawUI=changed||this.dirty||this.pointed||t<this.overlayUntil||t<this.litUntil||
       (this.ui.visible&&t-this.lastUI>33)
     if(this.ui.visible&&redrawUI){
       const c=this.ui.ctx
       c.clearRect(0,0,w,h)
       const buttons:Buttons={}
-      drawUI(c,g,w,h,t,buttons)
+      drawUI(c,g,w,h,t,buttons,this.hover)
       if(modal)this.publish(buttons)
       this.ui.refresh();this.lastUI=t
     }
     if(!modal&&(changed||this.dirty||!Object.keys(g.buttons).length))this.publish(this.view)
-    this.dirty=false;this.lastBoard=g.board;this.lastScreen=g.screen;this.lastSelection=g.selected
+    this.dirty=this.pointed=false;this.lastBoard=g.board;this.lastScreen=g.screen;this.lastSelection=g.selected
+  }
+  private effects(t:number){
+    const {g,stage,offset}=this,still=calm()
+    const moon=moonSpot(this.w,this.h)
+    const scale=clamp(Math.min(this.width/390,this.h/700),.7,1.25)
+    const home=g.onHome
+    if(g.level!==this.lastLevel||home&&!this.wasHome){
+      this.lastLevel=g.level
+      this.dust.clear();this.moon.rest()
+    }
+    this.wasHome=home
+    for(const [color,at] of g.litStars){
+      if(this.seals.get(color)===at)continue
+      this.seals.set(color,at)
+      const spot=stage?.spots[g.board.findIndex(f=>complete(f)&&f.layers[0]===color)]
+      if(!spot||t-at>250||home)continue
+      const node=stage?.nodes[g.colors.indexOf(color)]
+      if(still){this.moon.pulse(at);continue}
+      const from={x:spot.x+offset,y:spot.y-spot.h*.52},tint=tintOf(palette[color])
+      this.dust.burst(from.x,from.y,tint,scale)
+      this.dust.fly(color,from,node?{x:node.x+offset,y:node.y}:moon,at,tint)
+      this.moon.pulse(at+(node?0:motion.starFlight-motion.moonPulse*.3))
+    }
+    for(const color of this.seals.keys()){
+      if(g.litStars.has(color))continue
+      this.seals.delete(color);this.dust.cancel(color);this.moon.rest()
+    }
+    const p=g.pouring,target=p&&stage?.spots[p.to]
+    if(p&&target&&!still&&t-this.lastDrop>=26){
+      const progress=(t-p.start-motion.approach)/(motion.pour-motion.approach-motion.return)
+      if(progress>.08&&progress<1){
+        this.lastDrop=t
+        this.dust.splash(target.x+offset,target.y-target.h/2+8,tintOf(palette[g.board[p.from].layers.at(-1)!]),scale)
+      }
+    }
+    if(g.victory!==this.lastVictory){
+      this.lastVictory=g.victory
+      if(t-g.victory<250){
+        this.moon.celebrate(g.victory)
+        if(!still)this.dust.shower(moon,this.w,this.h,g.colors.map(id=>tintOf(palette[id])),scale)
+      }
+    }
+    this.moon.tick(t,moon.x,moon.y,moon.r,still)
+    this.dust.tick(t)
   }
   private get litUntil(){return this.g.litAt+motion.illuminate}
   private publish(buttons:Buttons){

@@ -11,6 +11,7 @@ export type EventName =
   | 'phase_change' | 'phase_blocked_move' | 'moon_rule_open' | 'moon_lesson_complete'
   | 'moon_lesson_skip' | 'phase_deadlock' | 'constellation_complete'
   | 'constellation_broken' | 'constellation_fixed_by_undo' | 'level_exit'
+  | 'observatory_open'
 
 interface Context {
   level: number

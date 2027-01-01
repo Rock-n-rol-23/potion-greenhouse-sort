@@ -313,7 +313,7 @@ async function run(base, id, viewport, lang) {
     await page.evaluate(() => window.__pgs.solve())
     const combo = await until('win')
     assert.ok(combo.comboComplete && combo.comboAwarded)
-    assert.deepEqual(Object.keys(combo.buttons), ['next'])
+    assert.deepEqual(Object.keys(combo.buttons).sort(), ['next', 'observatory'])
     const win = await shot('win-combo', 850)
     assert.ok(win.includes(pt ? 'Constelação: +1' : ru ? 'Созвездие: +1' : 'Constellation: +1'))
     await tap('next')

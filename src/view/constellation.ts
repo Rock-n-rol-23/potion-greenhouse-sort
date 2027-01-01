@@ -6,6 +6,7 @@ import {complete} from '../core/rules'
 import {skyLine,skyStar} from './night-sky'
 import {moonClock,moonLessonText} from './moon-view'
 import motion from '../config/motion.json'
+import {calm} from './calm'
 
 type Circle = {x:number,y:number,r:number}
 type Node = Circle & {bound?:number,badge?:Circle}
@@ -28,16 +29,16 @@ function comboNodes(start:number,stop:number,top:number,bottom:number,count:numb
   })
 }
 
-export function sparkles(c:Ctx,x:number,y:number,p:number){
+export function sparkles(c:Ctx,x:number,y:number,p:number,reach=16){
   if(p<=0||p>=1)return
   for(let i=0;i<9;i++){
-    const a=i*tau/9+p*.7,r=(16+32*p)*(1+.26*Math.sin(i*4))
+    const a=i*tau/9+p*.7,r=(reach+32*p)*(1+.26*Math.sin(i*4))
     star(c,x+r*Math.cos(a),y+Math.sin(a)*r-p*19,Math.sin(p*Math.PI)*(3+i%5),i%3?'#ffdb69':'#fffce6')
   }
 }
 
-function traceCombo(c:Ctx,nodes:Node[],age:number){
-  // Only the numbered jewels form this path, in their actual solution order.
+export function traceRoute(c:Ctx,nodes:{x:number,y:number}[],age:number){
+  if(age<=0||nodes.length<2)return
   const p=clamp(age/motion.comboLine)*(nodes.length-1)
   c.save();c.beginPath()
   const first=nodes[0]
@@ -76,13 +77,20 @@ function number(c:Ctx,badge:Circle,ordinal:number,g:Game,t:number,lights?:Potion
   c.restore()
 }
 
+export function ignition(lit:number|undefined,t:number,still:boolean){
+  if(lit===undefined||still&&t>=lit)return Infinity
+  return t-lit-motion.starFlight
+}
+
 export function drawRoute(c:Ctx,g:Game,t:number,nodes:Node[],lights?:PotionLights){
   const targets=g.comboTargets.map(id=>nodes[g.colors.indexOf(id)])
-  if(g.comboComplete&&targets.length)traceCombo(c,targets,t-g.comboChangedAt)
+  const still=calm()
+  if(g.comboComplete&&targets.length)traceRoute(c,targets,still?Infinity:t-g.comboChangedAt)
   for(let i=0;i<g.colors.length;i++){
-    const id=g.colors[i],elapsed=t-(g.litStars.get(id)??-Infinity)
-    const done=g.board.some(f=>f.layers[0]===id&&complete(f))
-    const wave=Math.sin(Math.PI*clamp((t-g.victory-i*550/g.colors.length)/900))
+    const id=g.colors[i]
+    const elapsed=ignition(g.litStars.get(id),t,still)
+    const done=elapsed>=0&&g.board.some(f=>f.layers[0]===id&&complete(f))
+    const wave=still?0:Math.sin(Math.PI*clamp((t-g.victory-i*550/g.colors.length)/900))
     const {x,y,r,bound}=nodes[i]
     skyStar(c,x,y,r,palette[id],done,clamp(elapsed/motion.ignite),wave,bound)
     if(done)sparkles(c,x,y,elapsed/motion.ignite)
@@ -163,4 +171,5 @@ export function comboStatus(c:Ctx,g:Game,w:number,h:number,t:number,bottom:numbe
     if(g.comboTargets.length)btn.comboRule=hit
   }
   if(banner)message(c,g,banner,box.x,box.y,box.w,box.h,!!lesson,btn,!!notice)
+  return nodes
 }

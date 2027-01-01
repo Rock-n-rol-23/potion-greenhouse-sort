@@ -23,7 +23,7 @@ function motif(c:Ctx,id:number,y:number){
 const bottle='M-15 -74H15V-59 C15 -53 24 -52 24 -40V61 Q24 79 8 79H-8 Q-24 79 -24 61V-40 C-24 -52 -15 -53 -15 -59Z'
 const inner='M-11 -72H11V-59 C11 -51 20 -49 20 -40V60 Q20 74 8 74H-8 Q-20 74 -20 60V-40 C-20 -49 -11 -51 -11 -59Z'
 export type FlaskFX={
-  angle?:number,volume?:number,reveal?:number,cork?:number,selected?:boolean,
+  angle?:number,volume?:number,reveal?:number,cork?:number,selected?:boolean,sx?:number,sy?:number,
   opening?:{color:number,progress:number},moonLight?:number,moonLid?:number,lights?:PotionLights
 }
 
@@ -86,6 +86,7 @@ export function flask(c:Ctx,f:Flask,box:Bounds,symbols:boolean,fx:FlaskFX={}){
   const {x,y,w,h}=box
   const angle=fx.angle??0, volume=fx.volume??f.layers.length
   c.save();c.translate(x,y);c.rotate(angle);c.scale(w/50,h/160)
+  if(fx.sx||fx.sy){c.translate(0,79);c.scale(fx.sx??1,fx.sy??1);c.translate(0,-79)}
   const metal=gradient(c,-22,0,22,0,'#995026','#ffd277','#fff2b0','#c77934','#f8b054')
   const contents=f.layers
   const key=f.curtain||fx.opening?.color
