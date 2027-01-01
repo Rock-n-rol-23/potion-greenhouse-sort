@@ -4,8 +4,9 @@
 // https://developers.poki.com/guide/your-game-page
 import assert from 'node:assert/strict'
 import { spawn, execFileSync } from 'node:child_process'
+import { existsSync } from 'node:fs'
 import { once } from 'node:events'
-import { mkdir, stat, writeFile } from 'node:fs/promises'
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { pipeline } from 'node:stream/promises'
 import { chromium } from 'playwright'
 import { build } from 'vite'
@@ -40,6 +41,7 @@ try {
   await artwork('crazygames/square', 800, 800, 'en')
   await artwork('crazygames/portrait', 800, 1200, 'en')
   await artwork('poki/thumbnail', 1080, 1080, 'en', true)
+  await preserveStorefront()
 
   async function clip(dir, width, height, lang) {
     const square = dir === 'poki'
@@ -52,8 +54,7 @@ try {
 
     const playback = await page.evaluateHandle(opts => LunovarMedia.recording(opts), { width, height, lang, fps, sceneFrames })
     async function* frames() {
-      if (!yandex) {
-        // Reuse the static key art for the opening frame of each hover video.
+      if (square) {
         const first = bytes(await page.evaluate(opts => LunovarMedia.artwork(opts), { width, height, lang, intro: true, icon: square }))
         for (let i = 0; i < fps / 4; i++) yield first
       }
@@ -84,6 +85,25 @@ try {
   await clip('poki', 1080, 1080, 'en')
 } finally {
   await browser.close()
+}
+
+async function preserveStorefront() {
+  const files = [
+    ['store/media/yandex/icon.png', 'yandex/icon.png', 512, 512],
+    ['store/media/yandex/ru/cover.png', 'yandex/ru/cover.png', 800, 470],
+    ['store/media/yandex/en/cover.png', 'yandex/en/cover.png', 800, 470],
+    ['store/media/crazygames/landscape.png', 'crazygames/landscape.png', 1920, 1080],
+    ['store/media/crazygames/square.png', 'crazygames/square.png', 800, 800],
+    ['store/media/crazygames/portrait.png', 'crazygames/portrait.png', 800, 1200],
+    ['store/media/poki/thumbnail.png', 'poki/thumbnail.png', 1080, 1080]
+  ]
+  for (const [src, dest, width, height] of files) {
+    if (!existsSync(src)) continue
+    const image = await readFile(src)
+    assert.equal(image.readUInt32BE(16), width)
+    assert.equal(image.readUInt32BE(20), height)
+    await copyFile(src, root + '/' + dest)
+  }
 }
 
 async function encode(file, width, height, fps, frames) {

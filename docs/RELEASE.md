@@ -28,7 +28,7 @@
 ## Как использовать комплект
 
 1. В [GitHub Actions](https://github.com/Rock-n-rol-23/potion-greenhouse-sort/actions/workflows/deploy.yml?query=branch%3Afeature%2Fgreenhouse-mvp) скачать **Lunovar-kits**. Для доступа к артефактам нужен вход в GitHub. Распаковать внешний архив один раз. Внутри шесть ZIP, совместно загружать их на одну площадку нельзя. В каждом в корне лежит `index.html`.
-2. Из **Lunovar-media** выбрать нужную папку. Для Яндекса есть общая иконка 512×512, обложки 800×470, снимки и ролики в обеих ориентациях на русском и английском. Для CrazyGames есть три английские обложки и два ролика 16:9 и 2:3. Для Poki есть квадратная миниатюра без текста и ролик 1080×1080 при 60 кадрах/с. Это 26 файлов, созданных из кода игры. Видео без звуковой дорожки. Проверка размеров и длительности автоматическая. Визуальное одобрение даёт площадка.
+2. Из **Lunovar-media** выбрать нужную папку. Для Яндекса есть общая иконка 512×512, обложки 800×470, снимки и ролики в обеих ориентациях на русском и английском. Для CrazyGames есть три английские обложки и два ролика 16:9 и 2:3. Для Poki есть квадратная миниатюра без текста и ролик 1080×1080 при 60 кадрах/с. Это 26 файлов. Если в `store/media/` лежат готовые обложки, иконка или миниатюра Poki, `npm run media` копирует их поверх сгенерированных файлов и не затирает эти исходники. Видео без звуковой дорожки. Проверка размеров и длительности автоматическая. Визуальное одобрение даёт площадка.
 3. Работать в черновике. Сверить тексты ниже, возраст, разрешения, наличие рекламы и права на материалы. У игры нет собственного сервера, запросов личных данных, регистрации и реальных покупок. Данные сторонних SDK и условия их использования зависят от настроек площадки.
 4. Проверить старт на чистом профиле, первые три урока, повторное нажатие на подсказку, возвращение из практики, смену языка, возврат на следующий день, прогресс после перезапуска, беззвучный режим, уход в фон, отказ от рекламы и просмотр до конца. На Яндексе проверить выбор более свежего прогресса при равном числе уровней. На CrazyGames проверить переход от гостевой игры к аккаунту через Data Module. Обязательно провести проверку на телефонах с Android и iOS.
 5. Хранить результаты теста отдельно для каждой площадки. Первые показатели — доля дошедших до уровня 8, число уровней за сессию, длительность сессии и возврат на следующий день. Данных о живых игроках пока нет.
@@ -41,40 +41,96 @@
 
 ### Русский
 
-**Луновар**
+**Название**
+
+Луновар
 
 **Короткое описание**
 
-Сортируй зелья и зажигай звёзды над лунной бухтой.
+Сортируй цветные зелья в колбах и зажигай звёзды без таймера.
 
 **Об игре**
 
-Однажды ночью астроном заметил, что в небе погасла звезда. Через мгновение в дверь обсерватории постучали. Узнай, кто пришёл к нему с пустой колбой! Собирай по четыре слоя одного цвета, получай искры и зажигай звёзды в двух созвездиях. В 72 головоломках тебя ждут скрытые слои, шторы, лёд и смена фаз луны. Играй без таймера и возвращайся за новым зельем дня.
+Луновар — уютная головоломка на сортировку цветных зелий и жидкостей по колбам без таймера и спешки. Переливай сияющие слои, собирай по четыре слоя одного цвета в колбе, получай искры и зажигай звёзды в двух созвездиях над лунной бухтой.
+
+Что ждёт в игре:
+— 72 продуманных уровня и 12 цветов зелий с различимыми формами.
+— Особые механики: скрытые слои, шторы с подсказкой цвета, ледяные колбы и смена фаз луны.
+— Ежедневное испытание «Зелье дня» и развитие собственной Обсерватории (16 звёзд).
+— Спокойный антистресс-ритм без ограничений по времени и ходам, с бесплатным обучением и умной подсказкой.
+
+Однажды ночью астроном заметил, что в небе погасла звезда, и в дверь обсерватории постучали. Рассортируй зелья, раскрой тайну и верни свет созвездиям Лунной короны и Небесного лиса!
 
 **Как играть**
 
-Нажми на колбу с зельем, затем на пустую колбу или на ту, где верхний цвет совпадает. Перельётся столько слоёв одного цвета, сколько поместится. Повторное нажатие снимает выбор. Заполни каждую непустую колбу одним цветом. Чтобы открыть обсерваторию, нажми на счётчик искр.
+Нажми на колбу с зельем, а затем на пустую колбу или на ту, где верхний слой того же цвета. Перельются сразу все верхние слои одного цвета, сколько поместится. Повторное нажатие по выбранной колбе снимает выбор.
+
+Цель уровня — рассортировать жидкости так, чтобы каждая непустая колба была полностью заполнена одним цветом. Сверху над готовой колбой зажжётся звезда. Внизу доступны бустеры: Отмена хода, умная Подсказка и дополнительная Колба. Нажми на счётчик искр, чтобы открыть Обсерваторию и зажигать новые звёзды. На компьютере работает управление мышью, клавиша M отключает звук.
 
 **Описание для поиска**
 
-Логические загадки с цветными зельями, ежедневное испытание и четыре волшебных спутника. Зажги звёзды Лунной короны и Небесного лиса.
+Сортировка зелий и жидкостей по цветам без таймера: 72 уровня, фазы луны, ледяные колбы и обсерватория. Играй в Луновар онлайн!
+
+**Ключевые слова**
+
+сортировка зелий,сортировка воды,переливание,колбы,по цветам,головоломка,антистресс,логика
+
+**Категория**
+
+Головоломки
+
+**Теги**
+
+сортировка, сортировка воды, сортировка зелий, переливание, колбы, цвета, головоломка, логическая, казуальная, антистресс, без таймера, магия, алхимия, космос, расслабляющая, для телефона, на компьютер, для одного игрока, 2d
+
+**Возрастной рейтинг**
+
+0+
 
 ### English
 
-**Lunovar**
+**Title**
+
+Lunovar
 
 **Short description**
 
-Sort potions by colour and light up the stars above a moonlit bay.
+Sort glowing potions by color and light up constellations.
 
 **About**
 
-The astronomer saw a star go out. A moment later, someone knocked on the observatory door. Who brought an empty flask in the middle of the night? Collect four layers of the same colour, earn sparks and light up two constellations. Uncover hidden layers, unlock curtains, melt ice and follow the phases of the moon across 72 puzzles. Take your time and come back for the daily brew.
+Lunovar is a relaxing color-sorting potion puzzle set in a moonlit observatory, with no timer and no move limits. Pour glowing liquid layers between glass flasks, match four layers of the same color to seal each flask, earn sparks, and light up 16 stars across two constellations.
+
+Features:
+- 72 handcrafted water-sort and potion-sort puzzles with 12 distinct colors.
+- Unique twists: mystery hidden layers, color-hint curtains, frozen ice flasks, and shifting moon phases.
+- Daily Brew challenge and cozy Observatory progression.
+- Stress-free brain teaser with smart hints, undo, extra flask booster, and mouse or touch controls.
+
+One night a star went out above the bay, and someone knocked on the observatory door. Sort the flasks, uncover the mystery, and restore the night sky!
 
 **How to play**
 
-Tap a flask, then choose an empty one or one with the same colour on top. The whole matching group pours if there is room. Tap the source again to cancel. Finish with every non-empty flask full of one colour. Tap the spark counter to visit the observatory.
+Click or tap a potion flask, then choose an empty flask or one with the same color on top. All matching top layers pour at once if there is room. Tap the selected flask again to cancel.
+
+Sort every liquid until each non-empty flask holds four layers of a single color and lights a star. Use Undo, Smart Hint, or Extra Flask whenever you need a hand, and click the spark counter to visit the Observatory and unlock stars. Press M on desktop to toggle sound.
 
 **Search description**
 
-A relaxing potion puzzle with 16 stars to light, daily challenges and a mystery to solve. Explore a moonlit bay one flask at a time.
+Color sort potion & liquid puzzle with no timer: 72 levels, moon phases, frozen flasks, and daily challenges. Play Lunovar online!
+
+**Keywords**
+
+water sort,color sort,potion sort,liquid puzzle,flasks,relaxing puzzle,brain teaser,casual
+
+**Category**
+
+Puzzle: Sorting / Logic / Relaxing
+
+**Tags**
+
+water sort, color sort, potion sort, liquid sort, sorting, puzzle, logic, relaxing, casual, brain teaser, magic, alchemy, cozy, single player, mouse, mobile, no timer, 2d
+
+**Age rating**
+
+0+
