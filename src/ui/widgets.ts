@@ -109,7 +109,8 @@ export class Panel{
     rect(c,-125,y-7,250,14,7,'#c49c6b','#72462e',1.5)
     const n=clamp(got/total)*246
     if(n>0)rect(c,-123,y-5,n,10,5,vertical(c,y-5,10,'#c9abff','#7056d9'))
-    star(c,120,y,10,'#fff0a0')
+    // The goal star sits inside the track: its tip ends where a full bar ends.
+    star(c,117,y,6,'#fff0a0')
   }
   sparks(n:number,y:number,size=1){
     const {c}=this
