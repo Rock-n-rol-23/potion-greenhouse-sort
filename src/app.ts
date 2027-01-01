@@ -447,6 +447,13 @@ export class Game {
   }
   act(id:string){
     if(id==='close'&&this.screen==='ad'){this.demoDone?.(now()>=this.adEnd);return}
+    if(id==='mute'){
+      const s=this.save.settings,on=s.music||s.sound
+      s.music=!on;s.sound=!on
+      this.applySettings();this.persist()
+      this.stats.track('settings_change',{setting:'mute',value:!on})
+      return
+    }
     if(id.startsWith('flask')){this.tapFlask(Number(id.slice(5)));return}
     if(this.busy)return
     this.audio.tap()

@@ -158,6 +158,18 @@ describe('Game taps and animation boundaries', () => {
     step(g, 1)
     expect(g.screen).toBe('win')
   })
+
+  it('toggles music and sound together from the mute action', () => {
+    const g = new Game(new Local(), newSave('en'))
+    expect(g.save.settings.music).toBe(true)
+    expect(g.save.settings.sound).toBe(true)
+    g.act('mute')
+    expect(g.save.settings.music).toBe(false)
+    expect(g.save.settings.sound).toBe(false)
+    g.act('mute')
+    expect(g.save.settings.music).toBe(true)
+    expect(g.save.settings.sound).toBe(true)
+  })
 })
 
 describe('Game history and spending', () => {
