@@ -51,7 +51,7 @@ npm run dev
 | `npm run preview` | Локальная раздача собранной версии |
 | `npm run build:portals` | Создание и проверка шести ZIP в `artifacts/kits/` |
 | `npm run test:portals` | Chrome на шести собранных версиях с тестовыми SDK |
-| `npm run media` | Иконки, обложки, кадры и видео в `artifacts/media/` |
+| `npm run media` | Иконки, обложки, кадры и видео в `artifacts/media/`; файлы из `store/media/` сохраняются |
 | `npm run matrix` | Сценарии RU, EN и pt-BR на пяти размерах экрана, снимки в `artifacts/matrix/` |
 | `npm run e2e` | Игра мышью и касанием в браузере, скриншоты в `artifacts/screens/` |
 

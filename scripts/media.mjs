@@ -43,6 +43,23 @@ try {
   await artwork('poki/thumbnail', 1080, 1080, 'en', true)
   await preserveStorefront()
 
+  async function jpegFrame(file, width, height) {
+    const png = await readFile(file)
+    assert.equal(png.readUInt32BE(16), width)
+    assert.equal(png.readUInt32BE(20), height)
+    return bytes(await page.evaluate(async source => {
+      const image = new Image()
+      image.src = source
+      await image.decode()
+      const canvas = document.createElement('canvas')
+      canvas.width = image.width
+      canvas.height = image.height
+      const context = canvas.getContext('2d', { alpha: false })
+      context.drawImage(image, 0, 0)
+      return canvas.toDataURL('image/jpeg', .98)
+    }, 'data:image/png;base64,' + png.toString('base64')))
+  }
+
   async function clip(dir, width, height, lang) {
     const square = dir === 'poki'
     const orientation = square ? 'thumbnail' : width > height ? 'landscape' : 'portrait'
@@ -55,7 +72,7 @@ try {
     const playback = await page.evaluateHandle(opts => LunovarMedia.recording(opts), { width, height, lang, fps, sceneFrames })
     async function* frames() {
       if (square) {
-        const first = bytes(await page.evaluate(opts => LunovarMedia.artwork(opts), { width, height, lang, intro: true, icon: square }))
+        const first = await jpegFrame(file + '.png', width, height)
         for (let i = 0; i < fps / 4; i++) yield first
       }
       const shots = [13, sceneFrames + 2, sceneFrames * 2 + 2 * fps + 20]
@@ -92,6 +109,10 @@ async function preserveStorefront() {
     ['store/media/yandex/icon.png', 'yandex/icon.png', 512, 512],
     ['store/media/yandex/ru/cover.png', 'yandex/ru/cover.png', 800, 470],
     ['store/media/yandex/en/cover.png', 'yandex/en/cover.png', 800, 470],
+    ['store/media/yandex/ru/collection-1560x520.png', 'yandex/ru/collection-1560x520.png', 1560, 520],
+    ['store/media/yandex/en/collection-1560x520.png', 'yandex/en/collection-1560x520.png', 1560, 520],
+    ['store/media/yandex/ru/collection-1400x1400.png', 'yandex/ru/collection-1400x1400.png', 1400, 1400],
+    ['store/media/yandex/en/collection-1400x1400.png', 'yandex/en/collection-1400x1400.png', 1400, 1400],
     ['store/media/crazygames/landscape.png', 'crazygames/landscape.png', 1920, 1080],
     ['store/media/crazygames/square.png', 'crazygames/square.png', 800, 800],
     ['store/media/crazygames/portrait.png', 'crazygames/portrait.png', 800, 1200],
