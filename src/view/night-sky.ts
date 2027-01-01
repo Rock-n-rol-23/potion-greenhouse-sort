@@ -1,5 +1,5 @@
 import {type Ctx,glow,ink,mix,oval,path,rect,star,vertical} from './paint'
-export {scenery} from './moon-coast'
+export {scenery,moonSpot} from './moon-coast'
 
 export function shelf(c:Ctx,x:number,y:number,w:number,mini=false){
   c.save();c.translate(x,y);c.scale(w/300,mini?.62:1)

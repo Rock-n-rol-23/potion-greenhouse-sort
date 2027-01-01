@@ -43,6 +43,7 @@ export class Game {
   shake=-1
   shakenAt=-Infinity
   pouring?:Pouring
+  landed={to:-1,at:-Infinity}
   hint?:Move
   practice=new Practice()
   private advice?:{board:Flask[],moves:number,move?:Move}
@@ -119,6 +120,11 @@ export class Game {
     return lang==='ru'?ru:lang==='pt-BR'?pt:en
   }
   get onHome(){return this.screen==='home'||this.stack.includes('home')}
+  get fromWin(){return this.screen==='observatory'&&this.stack.at(-1)==='win'}
+  get starReady(){
+    const next=meta.steps[this.save.meta]
+    return !!next&&this.save.sparks>=next.costSparks
+  }
   get canExportEvents(){
     return !import.meta.env.VITE_PLATFORM && typeof window.__pgsDownloadAnalytics==='function' &&
       new URLSearchParams(window.location.search).get('analytics')==='1'
@@ -211,6 +217,7 @@ export class Game {
     this.comboChangedAt=this.phaseChangedAt=-Infinity;this.previousPhase='bright'
     this.ruleReview=this.lessonActive=this.lessonCredited=false;this.bannerUntil=0
     this.selected=this.queued=this.shake=-1;this.hint=this.pouring=undefined
+    this.landed={to:-1,at:-Infinity}
     this.victory=this.revealedAt=-Infinity;this.doubled=this.chestBonus=false
     this.started=now();this.pendingWin=false;this.go('play')
     this.stats.track('level_start',{daily:!!daily})
@@ -289,6 +296,7 @@ export class Game {
     this.bannerUntil=this.toastUntil=0
     const revealed=this.board[p.from].hidden?.[p.next[p.from].layers.length-1]
     this.board=p.next;this.moves++;this.pouring=undefined
+    this.landed={to:p.to,at:t}
     this.stats.move()
     if(revealed){this.lastReveal=p.from;this.revealedAt=t}
     const sealed=this.board[p.to]
@@ -546,12 +554,13 @@ export class Game {
         }else s[id]=!s[id]
         this.applySettings();this.persist();this.stats.track('settings_change',{setting:id,value:s[id]});break
       }
-      case 'next':void this.next();break
+      case 'next':if(this.screen==='win'||this.fromWin)void this.next();break
       case 'double':
         if(this.canDouble())void this.rewarded(this.daily?'daily':'win',()=>{
           this.save.sparks+=this.reward.sparks;this.doubled=true
         });break
       case 'observatory':
+        this.stats.track('observatory_open',{source:this.screen})
         this.zone=this.save.meta>=8?2:1;this.portrait=-1;this.litAt=-Infinity;this.open('observatory');break
       case 'zone':if(this.save.meta>=8){this.zone=3-this.zone;this.portrait=-1}break
       case 'lightStar':{
@@ -604,7 +613,7 @@ export class Game {
   }
   state(){
     return {screen:this.screen,level:this.level.id,board:this.board,selected:this.selected,
-      busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons,
+      busy:this.busy,moves:this.moves,save:this.save,buttons:this.buttons,fromWin:this.fromWin,
       phase:this.phase,moonLesson:this.moonLesson,comboTargets:this.comboTargets,comboCount:this.comboCount,
       comboComplete:this.comboComplete,comboBroken:this.comboBroken,comboAwarded:this.comboAwarded,
       comboBanner:this.comboBanner,showSymbols:this.showSymbols,

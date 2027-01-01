@@ -50,5 +50,6 @@ export function layout(w:number,h:number,n:number,count:number,extraStatus=false
       hits.push({x,y,w:clamp(gap-2,44,82),h:clamp(fh+20,44,pitch-1)})
     }
   }
-  return {width,guideBottom,stars,starScale,spots,shelves,gap,pitch,hits,tools,labels}
+  const lowSky={top:guideBottom+10,bottom:spots[0].y-fh/2-56}
+  return {width,guideBottom,stars,starScale,spots,shelves,gap,pitch,hits,tools,labels,lowSky}
 }

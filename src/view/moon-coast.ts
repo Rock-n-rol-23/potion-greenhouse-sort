@@ -118,14 +118,21 @@ function ridge(c:Ctx,w:number,h:number,phase:number,paint:Paint,rnd:()=>number){
   c.lineTo(w,h);finish(c,paint)
 }
 
+export function moonSpot(w:number,h:number){
+  const wide=w>=820&&w/h>.93
+  return {
+    x:w*(wide?.813:.84),y:h*(wide?.235:.213),
+    r:Math.min(h*(wide?.094:.078),w*(wide?.069:.089))
+  }
+}
+
 export function scenery(c:Ctx,w:number,h:number,chapter=0,showMoon=true){
   if(w<=0||h<=0)return
   let k=9686+chapter*144
   const rnd=()=> (k=k*16807%2147483647)/2147483647
   const [night,blue,violet,rose,gold,a,b]=skies[chapter%4]
   const wide=w>=820&&w/h>.93,landscape=w>h*1.25
-  const moonX=w*(wide?.813:.84),moonY=h*(wide?.235:.213)
-  const r=Math.min(h*(wide?.094:.078),w*(wide?.069:.089))
+  const {x:moonX,y:moonY,r}=moonSpot(w,h)
   const coast=h*(wide?.586:.493)
   c.fillStyle=vertical(c,0,coast,night,blue,violet,rose,gold);c.fillRect(0,0,w,h)
   aurora(c,w,h,a,b)

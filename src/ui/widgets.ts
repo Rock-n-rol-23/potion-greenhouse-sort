@@ -15,6 +15,7 @@ export class Panel{
   readonly scale:number
   y:number
   x:number
+  hover=''
   private readonly wide:boolean
   private readonly rightY:number
   constructor(readonly c:Ctx,readonly buttons:Buttons,w:number,h:number,height:number,title:string,elapsed:number,cut=0){
@@ -86,6 +87,7 @@ export class Panel{
     const r=Math.min(h*.42,16),left=x-w/2,top=y-h/2
     rect(c,left,top+3,w,h,r,'#a55f39','#593327',2)
     rect(c,left,top,w,h,r,vertical(c,top,h,...paints[tone]),'#57392a',2)
+    if(this.hover===id&&tone!=='muted')rect(c,left,top,w,h,r,'#ffffff4d')
     rect(c,left+3,top+3,w-6,h-6,r-2,null,'#fff5bb99',1.6)
     const video=['refill','rescue','bonus','double'].includes(id)
     if(video){

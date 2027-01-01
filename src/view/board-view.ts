@@ -2,10 +2,11 @@ import type {PotionLights} from './particles'
 import type { Game } from '../app'
 import { boosters } from '../app'
 import {complete} from '../core/rules'
-import {layout,type Buttons} from './layout'
+import {layout,type Bounds,type Buttons} from './layout'
 import {drawGuide,guideHits,guidePlan} from './guide'
 import {guideBanner} from './guide-banner'
-import {drawRoute,sparkles,comboStatus} from './constellation'
+import {drawRoute,sparkles,comboStatus,traceRoute} from './constellation'
+import {calm} from './calm'
 import {pointAtFlask} from './moon-view'
 import {clamp,glow,label,ink,oval,palette,path,rect,spark,star,tau,vertical,type Ctx} from './paint'
 import {skyRoute,shelf} from './night-sky'
@@ -40,10 +41,13 @@ function boostIcon(c:Ctx,i:number,x:number,y:number){
   }
   c.restore()
 }
-function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
+function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons,hover?:string){
   const center=w/2,r=Math.min(w,520)/2,y=h<590?28:36
   const a=center-r+(w<355?45:53),b=center+r-(w<355?28:34)
   const rim=vertical(c,y-21,42,'#ffe8a2','#cb7540','#ffdc7f')
+  if(hover==='observatory')glow(c,a,y,58,'#ffe9a766')
+  if(hover==='pause')glow(c,b,y,38,'#ffe9a766')
+  if(hover==='lang')glow(c,b-48,y,34,'#ffe9a766')
   rect(c,a-40,y-18,80,38,19,'#201947',ink,6)
   rect(c,a-40,y-18,80,38,19,vertical(c,y-18,36,'#443473','#1b133b'),rim,2.2)
   spark(c,a-21,y,1.04)
@@ -72,11 +76,18 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons){
   label(c,g.tr('RU','EN','PT'),lx,y,14,'#ffedbd',26,900)
   buttons.lang={x:lx,y,w:44,h:44}
 }
-export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights?:PotionLights){
+export const lessonSkyRoom=44
+export function victoryTrace(victory:number,t:number,still:boolean){
+  if(victory===-Infinity||t<victory)return 0
+  return still?Infinity:t-victory-motion.starFlight
+}
+export type Stage={spots:Bounds[],nodes:{x:number,y:number,r:number}[]}
+export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights?:PotionLights,hover?:string):Stage|undefined{
   const {board:fs,colors,selected,pouring:p}=g
   if(!fs.length)return
+  const still=calm()
   const extraStatus=!!g.level.moon||g.level.id===4&&!!g.comboTargets.length
-  const {stars,guideBottom,starScale,spots,shelves,hits,tools,labels:showLabels}=layout(w,h,fs.length,colors.length,extraStatus)
+  const {stars,guideBottom,starScale,spots,shelves,hits,tools,labels:showLabels,lowSky}=layout(w,h,fs.length,colors.length,extraStatus)
   const symbols=g.showSymbols
   const elapsed=clamp((t-g.phaseChangedAt)/motion.moonVeil)
   const visibility=(phase:'new'|'full')=>(g.phase===phase?elapsed:0)+(g.previousPhase===phase?1-elapsed:0)
@@ -89,10 +100,13 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
   const rise=motion.rise*(1-(1-clamp((t-g.selectedAt)/motion.lift))**3)
   const plan=guide?guidePlan(spots,guide,guideBottom,selected===guide.from?rise:0):undefined
   if(guide&&plan)guideHits(btn,hits,guide,plan)
+  const firstSky=!g.daily&&g.level.id<=3
+  const lessonSky=g.teaching&&lowSky.bottom-lowSky.top>=lessonSkyRoom
+  let nodes:{x:number,y:number,r:number}[]=[]
   if(guide&&plan&&(!g.moonLesson||g.hint)){
     guideBanner(c,g,w,h,btn,guideBottom,t<g.toastUntil?g.toast:undefined,t)
   }else if(g.level.moon||g.comboTargets.length){
-    comboStatus(c,g,w,h,t,guideBottom,btn,lights)
+    nodes=comboStatus(c,g,w,h,t,guideBottom,btn,lights)
   }else {
     // Use free space above the flasks. On short boards the message temporarily
     // replaces the constellation, keeping the necks and the tool rail visible.
@@ -106,12 +120,17 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
       rect(c,cx-tw/2,cy-18,tw,36,18,'#211944','#fbce75',1.5)
       label(c,g.toast,cx,cy,16,'#fff4dc',tw-16,700)
     }
-    if(room||t>=g.toastUntil){
+    if(!lessonSky&&(room||t>=g.toastUntil)){
       // Each completed colour lights one point in this level's constellation.
-      const nodes=skyRoute(c,stars,guideBottom,h,starScale)
+      nodes=skyRoute(c,stars,guideBottom,h,starScale)
       drawRoute(c,g,t,nodes)
     }
   }
+  if(lessonSky){
+    nodes=skyRoute(c,stars,lowSky.bottom,h,starScale,lowSky.top)
+    drawRoute(c,g,t,nodes)
+  }
+  if(firstSky)traceRoute(c,nodes,victoryTrace(g.victory,t,still))
   for(const s of shelves)shelf(c,s.x,s.y,s.w,h<590||shelves.length===3)
   const passed=p?t-p.start:0
   const progress=clamp((passed-motion.approach)/(motion.pour-motion.approach-motion.return))
@@ -140,8 +159,29 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
       }
     }
     if(selected===i&&!guide)glow(c,b.x,b.y,b.h*.52,'#f8ca5e52')
-    flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift},symbols,{
-      opening,moonLight,moonLid,lights,angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
+    else if(hover==='flask'+i&&!p)glow(c,b.x,b.y,b.h*.5,'#c9ecff36')
+    const sealed=completed/motion.sealGlow
+    if(sealed>=0&&sealed<1&&complete(f)){
+      const fade=(1-sealed)**2
+      const alpha=(v:number)=>Math.round(255*v).toString(16).padStart(2,'0')
+      glow(c,b.x,b.y,b.h*(.5+.32*sealed),palette[f.layers[0]]+alpha(fade*.62))
+      if(!still){
+        const pad=3+20*(1-fade)
+        rect(c,b.x-b.w/2-pad,b.y-b.h/2-pad,b.w+pad*2,b.h+pad*2,Math.min(22,b.w*.42)+pad*.5,null,'#fff1ae'+alpha(fade*.8),2.5)
+      }
+    }
+    let sx=1,sy=1,hop=0
+    if(!still){
+      const bump=(age:number,span:number)=>age<=0||age>=span?0:Math.sin(Math.PI*age/span)*(1-age/span)
+      const pop=bump(completed,motion.sealPop)*.1+(i===selected?bump(t-g.selectedAt,240)*.05:0)
+      const landed=i===g.landed.to?t-g.landed.at:-1
+      const squash=landed>=0&&landed<motion.squash?Math.exp(-landed/120)*Math.sin(landed/40):0
+      sx=1+pop+.045*squash;sy=1+pop-.07*squash
+      const jump=(t-g.victory-120-i*Math.min(70,800/spots.length))/motion.hop
+      if(jump>0&&jump<1)hop=Math.sin(Math.PI*jump)*Math.min(18,b.h*.1)
+    }
+    flask(c,p?.to===i?p.next[i]:f,{...b,x:b.x+shake,y:b.y-lift-hop},symbols,{
+      sx,sy,opening,moonLight,moonLid,lights,angle:shake*.014,volume:vol,selected:i===selected&&!guide,cork:p?.to===i?0:clamp(completed/motion.cork),
       reveal:g.lastReveal===i&&reveal<1?reveal:undefined
     })
     if(f.lunar&&g.moonLesson==='soon'&&!p&&!g.hint){
@@ -179,11 +219,12 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
     drawGuide(c,plan,spots,selected===guide.from,floor,t)
   }
   c.restore()
-  header(c,g,w,h,btn)
+  header(c,g,w,h,btn,hover)
   const labels=[g.tr('Отмена','Undo','Desfazer'),g.tr('Подсказка','Hint','Dica'),g.tr('Колба','Flask','Frasco')]
   const tones=[['#48babd','#157681','#114055'],['#ffbd56','#e48338','#953831'],['#93d961','#41985f','#165850']]
   for(let i=0;i<3;i++){
     const {x,y,hit}=tools[i],id=boosters[i]
+    if(hover===id)glow(c,x,y,46,'#ffe9a766')
     coin(c,x,y,29,tones[i]);boostIcon(c,i,x,y)
     oval(c,x+21,y-20,11,11,'#ffeab0','#492933',2)
     if(id==='hint'&&g.hint){
@@ -197,4 +238,5 @@ export function board(c:Ctx,g:Game,w:number,h:number,t:number,btn:Buttons,lights
     if(showLabels)label(c,labels[i],x,y+43,14,'#ffecc5',90,700,'#0c202a')
     btn[id]=hit
   }
+  return {spots,nodes}
 }

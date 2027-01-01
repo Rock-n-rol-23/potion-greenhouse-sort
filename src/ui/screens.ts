@@ -10,15 +10,18 @@ import {type Ctx,clamp,glow,label,oval,path,rect,spark,star,tau,vertical} from '
 import type {Buttons} from '../view/layout'
 import motion from '../config/motion.json'
 import ads from '../config/ads.json'
+import {calm} from '../view/calm'
+import {sparkles} from '../view/constellation'
 import {drawPractice} from './practice'
 import {Panel,teal,dark,treasure} from './widgets'
 
-export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
+export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons,hover=''){
   const s=g.save,a=s.settings,tr=(r:string,e:string,p:string)=>g.tr(r,e,p)
   const name=(item:{nameRu:string,nameEn:string,namePt:string})=>tr(item.nameRu,item.nameEn,item.namePt)
   const boost=(id:Booster)=>({undo:tr('Отмена','Undo','Desfazer'),hint:tr('Подсказка','Hint','Dica'),extraFlask:tr('Колба','Flask','Frasco')})[id]
   const elapsed=t-g.entered
-  const panel=(title:string,height:number,cut=0)=>new Panel(c,buttons,w,h,height,title,elapsed,cut)
+  const panel=(title:string,height:number,cut=0)=>Object.assign(new Panel(c,buttons,w,h,height,title,elapsed,cut),{hover})
+  const still=calm()
   const back=tr('Назад','Back','Voltar'),home=tr('На главную','Home','Início')
   const skyTitle=tr('Обсерватория','Observatory','Observatório'),settings=tr('Настройки','Settings','Configurações')
   const daily=tr('Зелье дня','Daily brew','Poção do dia')
@@ -118,7 +121,8 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.end();break
     }
     case 'observatory':{
-      const p=panel(skyTitle,565,288),zone=meta.zones[g.zone-1],next=meta.steps[s.meta]
+      const onward=g.fromWin
+      const p=panel(skyTitle,onward?623:565,288),zone=meta.zones[g.zone-1],next=meta.steps[s.meta]
       const other=meta.zones[2-g.zone],ready=s.meta>=8
       p.text(name(zone),94,19,teal,172,800,-51)
       spark(c,77,93,.82);p.text(String(s.sparks),94,18,dark,45,800,111)
@@ -153,13 +157,19 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       } else p.text(tr('Все друзья в сборе','All friends have arrived','Todos os amigos chegaram!'),445,16,teal)
       p.button('close',back,510,'paper',-73,134)
       p.button('zone',ready?name(other):tr('От 8 звёзд','At 8 stars','8 estrelas'),510,ready?'blue':'muted',73,134)
+      if(onward){
+        const leaving=!!g.daily||g.atEnd&&!g.inBonus
+        p.button('next',leaving?home:tr('Дальше  ·  Уровень ','Next  ·  Level ','Próximo  ·  Nível ')+(g.inBonus?g.nextBonus:s.level),568,plainTone)
+      }
       p.end();break
     }
     case 'win':{
       const canDouble=g.canDouble(),bonus=g.comboTargets.length?34:0
-      const height=364+bonus+(canDouble?58:0)+(g.reward.chest?58:0)
+      const height=364+bonus+(canDouble?58:0)+(g.reward.chest?58:0)+(g.starReady?58:0)
       const p=panel(g.daily?tr('Зелье готово!','Brew complete!','Poção pronta!'):g.atEnd&&!g.inBonus?tr('Все уровни пройдены!','Campaign complete!','Fim da campanha!'):tr('Зелье готово!','Potion complete!','Poção pronta!'),height,285+bonus)
-      moonMedal(c,0,133,1,t)
+      const entry=clamp(elapsed/460)
+      moonMedal(c,0,133,still?1:1+.2*Math.sin(Math.PI*entry)*(1-entry),t)
+      if(!still)sparkles(c,0,133,elapsed/620,58)
       const reward=g.reward.sparks*(g.doubled?2:1)
       if(reward)p.sparks(reward,206,1.15)
       else p.text(tr('Уровень пройден','Level complete','Nível concluído'),206,19,teal)
@@ -175,6 +185,15 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons){
       p.right()
       let y=311+bonus
       p.button('next',tr('Дальше','Next','Próximo'),y,plainTone)
+      if(g.starReady){
+        y+=58;p.button('observatory',skyTitle,y,'gold')
+        const beat=still?.5:.5+.5*Math.sin(t/240)
+        for(const side of [-1,1]){
+          glow(c,side*108,y,14+5*beat,'#fffbd0d9')
+          star(c,side*108,y,10+2*beat,'#9a5220')
+          star(c,side*108,y,7+1.5*beat,'#fff8cf')
+        }
+      }
       if(g.reward.chest){
         y+=58;p.button('chest',tr('Открыть сундук','Open chest','Abrir baú'),y,'gold')
       }

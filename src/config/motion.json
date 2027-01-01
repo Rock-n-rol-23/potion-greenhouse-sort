@@ -4,5 +4,6 @@
   "reveal":200,"cork":200,"spark":250,"ignite":800,
   "dropFlight":340,"curtainOpen":260,
   "victory":1500,"pop":300,"fly":600,"illuminate":900,"transition":260,
+  "starFlight":460,"sealPop":360,"sealGlow":520,"squash":320,"hop":380,"moonPulse":700,"moonBloom":2600,
   "moonTurn":400,"moonVeil":300,"comboLine":600,"comboBanner":6000
 }
