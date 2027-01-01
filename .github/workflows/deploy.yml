@@ -32,6 +32,26 @@ jobs:
       - run: npm run build
         env:
           BASE_PATH: /potion-greenhouse-sort/
+      - uses: actions/checkout@v4
+        with:
+          ref: release/lunovar-1.5.0
+          path: lunovar
+          persist-credentials: false
+      - name: Build Lunovar 1.5.0 into dist/lunovar
+        run: |
+          cd lunovar
+          npm ci
+          npm run typecheck && npm test && npm run validate && npm run test:solver && npm run bot
+          npm run build
+          test -f dist/index.html
+          grep -q 'application-version" content="1.5.0"' dist/index.html
+          grep -Eq 'Луновар|Lunovar' dist/index.html
+          test ! -e ../dist/lunovar
+          mv dist ../dist/lunovar
+          test -f ../dist/index.html
+          test -f ../dist/lunovar/index.html
+          grep -q 'application-version" content="1.5.0"' ../dist/lunovar/index.html
+          grep -Eq 'Луновар|Lunovar' ../dist/lunovar/index.html
       - uses: actions/upload-pages-artifact@v3
         with:
           path: dist
