@@ -2,7 +2,7 @@ import { supported, type Language } from '../core/language'
 import type { SaveData } from '../core/save'
 import config from '../config/ads.json'
 
-export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'gamepix' | 'local' | 'gamedistribution'
+export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'gamepix' | 'gamepush' | 'local' | 'gamedistribution'
 
 export interface PlatformAdapter {
   readonly id: PlatformId
@@ -18,6 +18,10 @@ export interface PlatformAdapter {
   loadData(): Promise<SaveData | null>
   saveData(data: SaveData): Promise<void>
   getLang(): Language
+  // A language the portal requires. It overrides a choice saved elsewhere and hides the switch.
+  readonly lockedLang?: Language
+  // For an SDK that arrives after the game has started.
+  onLanguage?(listener: (lang: Language) => void): void
   onPause?(listener: (paused: boolean) => void): void
 }
 
@@ -29,10 +33,11 @@ export function language(locale?: string): Language {
 // An automatically detected language may be present in older saves too.
 // Only an explicit switch in the game should override the next launch.
 export function launchLanguage(
-  platform: Pick<PlatformAdapter, 'getLang'>,
+  platform: Pick<PlatformAdapter, 'getLang' | 'lockedLang'>,
   settings?: SaveData['settings'],
   preview?: string | null
 ): Language {
+  if (platform.lockedLang) return platform.lockedLang
   const chosen = settings?.languageChosen === true && supported(settings.lang)
   if (chosen) return chosen
   const requested = supported(preview)
@@ -98,8 +103,16 @@ export function adResult(request: (opened: () => void, done: (seen: boolean) => 
 
 export const hostAudio = {
   muted: false,
+  sfx: false,
+  music: false,
   set(muted: boolean) {
     this.muted = muted
+    globalThis.dispatchEvent?.(new Event('pgs-audio-policy'))
+  },
+  // Separate host switches for effects and music, on top of the player's own settings.
+  channels(sfx: boolean, music: boolean) {
+    this.sfx = sfx
+    this.music = music
     globalThis.dispatchEvent?.(new Event('pgs-audio-policy'))
   }
 }

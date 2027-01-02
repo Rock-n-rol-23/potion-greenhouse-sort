@@ -78,8 +78,11 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons,h
       p.button('continue',tr('Продолжить','Resume','Continuar'),116)
       p.button('restart',restart,174,'gold',-73,134)
       p.button('practice',practice,174,'blue',73,134)
-      p.button('settings',settings,232,'paper',-56,168)
-      p.button('lang',a.lang.toUpperCase(),232,'blue',89,108)
+      if(g.platform.lockedLang)p.button('settings',settings,232,'paper')
+      else{
+        p.button('settings',settings,232,'paper',-56,168)
+        p.button('lang',a.lang.toUpperCase(),232,'blue',89,108)
+      }
       if(hasHome)p.button('home',home,290,'paper')
       p.end();break
     }
@@ -87,9 +90,10 @@ export function drawUI(c:Ctx,g:Game,w:number,h:number,t:number,buttons:Buttons,h
       const extra=g.canExportEvents?58:0
       const p=panel(settings,421+extra,202)
       const current=tr('Язык: Русский','Language: English','Idioma: Português (Brasil)')
-      p.button('lang','',113,'blue')
-      p.text(current,113,17,dark,237,800,-10)
-      path(c,'M114 107L120 113L114 119',null,dark,3)
+      const locked=!!g.platform.lockedLang
+      p.button('lang','',113,locked?'paper':'blue')
+      p.text(current,113,17,dark,237,800,locked?0:-10)
+      if(!locked)path(c,'M114 107L120 113L114 119',null,dark,3)
       const items=[
         ['music',tr('Музыка','Music','Música')],['sound',tr('Звуки','Sound effects','Efeitos sonoros')],
         ['symbols',tr('Значки на слоях','Layer symbols','Símbolos nas cores')]

@@ -49,8 +49,10 @@ npm run dev
 | `npm run gen:levels` | Пересборка `src/config/levels.json` по фиксированным seed |
 | `npm run build` | Сборка в `dist/` с относительными путями ресурсов |
 | `npm run preview` | Локальная раздача собранной версии |
-| `npm run build:portals` | Создание и проверка семи ZIP в `artifacts/kits/` |
+| `npm run build:portals` | Создание и проверка восьми ZIP в `artifacts/kits/` |
 | `npm run build:gamepix` | Только GamePix: `artifacts/builds/gamepix/` и `artifacts/kits/gamepix.zip` |
+| `npm run build:gamepush` | Только GamePush: `artifacts/builds/gamepush/` и `artifacts/kits/gamepush.zip`. Нужны `GAMEPUSH_PROJECT_ID` и `GAMEPUSH_PUBLIC_TOKEN`, см. [docs/GAMEPUSH.md](docs/GAMEPUSH.md) |
+| `npm run test:gamepush` | Chrome на сборке GamePush с тестовым SDK, пять размеров экрана |
 | `npm run test:portals` | Chrome на семи собранных версиях с тестовыми SDK |
 | `npm run media` | Иконки, обложки, кадры и видео в `artifacts/media/`; файлы из `store/media/` сохраняются |
 | `npm run matrix` | Сценарии RU, EN и pt-BR на пяти размерах экрана, снимки в `artifacts/matrix/` |

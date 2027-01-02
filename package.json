@@ -21,6 +21,8 @@
     "test:gamedistribution":"node tests/e2e/gamedistribution.mjs",
     "build:portals":"node scripts/portals.mjs",
     "build:gamepix":"node scripts/portals.mjs gamepix",
+    "build:gamepush":"node scripts/portals.mjs gamepush",
+    "test:gamepush":"node tests/e2e/gamepush.mjs",
     "test:portals":"node tests/e2e/portals.mjs",
     "media":"node scripts/media.mjs"
   },

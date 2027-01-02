@@ -55,6 +55,9 @@ export class AudioEngine {
   private blurred = false
   private loopStarted = false
 
+  private get musicOn() { return this.music && !hostAudio.music }
+  private get soundsOn() { return this.sounds && !hostAudio.sfx }
+
   private get silent() {
     return this.paused || this.blurred || document.hidden || hostAudio.muted
   }
@@ -68,14 +71,14 @@ export class AudioEngine {
         this.sfx = ctx.createGain()
         this.musicBus.connect(ctx.destination)
         this.sfx.connect(ctx.destination)
-        this.musicBus.gain.value = this.music ? 0.25 : 0
-        this.sfx.gain.value = this.sounds ? 1 : 0
+        this.musicBus.gain.value = this.musicOn ? 0.25 : 0
+        this.sfx.gain.value = this.soundsOn ? 1 : 0
         if (import.meta.env.VITE_PLATFORM !== 'gamepix') {
           window.addEventListener('blur', () => { this.blurred = true; this.sync() })
           window.addEventListener('focus', () => { this.blurred = false; this.sync() })
         }
         document.addEventListener('visibilitychange', () => this.sync())
-        window.addEventListener('pgs-audio-policy', () => this.sync())
+        window.addEventListener('pgs-audio-policy', () => this.levels())
       } catch { return }
     }
     this.sync()
@@ -84,12 +87,12 @@ export class AudioEngine {
   private sync() {
     const ctx = this.ctx
     if (!ctx || ctx.state === 'closed') return
-    if (this.silent || (!this.music && !this.sounds)) {
+    if (this.silent || (!this.musicOn && !this.soundsOn)) {
       void ctx.suspend().catch(() => {})
       return
     }
     if (ctx.state !== 'running') void ctx.resume().catch(() => {})
-    if (!this.loopStarted && this.music) {
+    if (!this.loopStarted && this.musicOn) {
       this.loopStarted = true
       void moonLoop().then(buffer => {
         if (!this.musicBus || ctx.state === 'closed') return
@@ -105,9 +108,13 @@ export class AudioEngine {
   settings(music: boolean, sounds: boolean) {
     this.music = music
     this.sounds = sounds
+    this.levels()
+  }
+
+  private levels() {
     const now = this.ctx?.currentTime ?? 0
-    this.musicBus?.gain.setTargetAtTime(music ? 0.25 : 0, now, 0.025)
-    this.sfx?.gain.setTargetAtTime(sounds ? 1 : 0, now, 0.008)
+    this.musicBus?.gain.setTargetAtTime(this.musicOn ? 0.25 : 0, now, 0.025)
+    this.sfx?.gain.setTargetAtTime(this.soundsOn ? 1 : 0, now, 0.008)
     this.sync()
   }
 
@@ -116,7 +123,7 @@ export class AudioEngine {
     this.sync()
   }
 
-  private get bus() { return this.sfx && this.sounds && !this.silent ? this.sfx : undefined }
+  private get bus() { return this.sfx && this.soundsOn && !this.silent ? this.sfx : undefined }
 
   tap() {
     const bus = this.bus
