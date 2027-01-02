@@ -70,8 +70,10 @@ export class AudioEngine {
         this.sfx.connect(ctx.destination)
         this.musicBus.gain.value = this.music ? 0.25 : 0
         this.sfx.gain.value = this.sounds ? 1 : 0
-        window.addEventListener('blur', () => { this.blurred = true; this.sync() })
-        window.addEventListener('focus', () => { this.blurred = false; this.sync() })
+        if (import.meta.env.VITE_PLATFORM !== 'gamepix') {
+          window.addEventListener('blur', () => { this.blurred = true; this.sync() })
+          window.addEventListener('focus', () => { this.blurred = false; this.sync() })
+        }
         document.addEventListener('visibilitychange', () => this.sync())
         window.addEventListener('pgs-audio-policy', () => this.sync())
       } catch { return }

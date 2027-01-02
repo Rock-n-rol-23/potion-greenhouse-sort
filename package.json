@@ -20,6 +20,7 @@
     "build:gamedistribution":"node scripts/gamedistribution.mjs",
     "test:gamedistribution":"node tests/e2e/gamedistribution.mjs",
     "build:portals":"node scripts/portals.mjs",
+    "build:gamepix":"node scripts/portals.mjs gamepix",
     "test:portals":"node tests/e2e/portals.mjs",
     "media":"node scripts/media.mjs"
   },

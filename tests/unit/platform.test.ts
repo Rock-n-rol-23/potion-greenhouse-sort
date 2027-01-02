@@ -157,6 +157,133 @@ describe('Platform adapters', () => {
     expect(detect().id).toBe('local')
   })
 
+  describe('GamePix', () => {
+    function install() {
+      const handlers: Record<string, () => void> = {}
+      const sdk = window.GamePix = {
+        lang: vi.fn(() => 'pt'),
+        lifecycle: { loading: vi.fn(), loaded: vi.fn(async () => {}), gameStart: vi.fn(() => true) },
+        events: { on: vi.fn((event: string, listener: () => void) => { handlers[event] = listener; return () => {} }) },
+        ads: {
+          interstitial: vi.fn(async (): Promise<{ success: boolean }> => ({ success: true })),
+          reward: vi.fn(async (): Promise<{ success: boolean }> => ({ success: false }))
+        }
+      }
+      return { sdk, handlers }
+    }
+    beforeEach(() => { vi.stubEnv('VITE_PLATFORM', 'gamepix') })
+
+    it('exists only in its own build', () => {
+      install()
+      expect(detect().id).toBe('gamepix')
+      vi.stubEnv('VITE_PLATFORM', '')
+      location.search = '?platform=gamepix'
+      expect(detect().id).toBe('local')
+    })
+
+    it('reports progress, waits for loaded before ads and starts once', async () => {
+      const { sdk } = install()
+      let accept = () => {}
+      sdk.lifecycle.loaded.mockReturnValueOnce(new Promise<void>(resolve => { accept = resolve }))
+      const platform = detect()
+      await platform.init()
+      expect(await platform.loadData()).toBeNull()
+      platform.loadingFinished()
+      platform.loadingFinished()
+      platform.gameplayStart()
+      expect(sdk.lifecycle.loading.mock.calls).toEqual([[35], [80], [100]])
+      expect(sdk.lifecycle.loaded).toHaveBeenCalledOnce()
+      expect(sdk.lifecycle.gameStart).not.toHaveBeenCalled()
+      expect(platform.adsAvailable).toBe(false)
+      expect(await platform.showInterstitial()).toBe(false)
+      accept()
+      await vi.advanceTimersByTimeAsync(0)
+      platform.gameplayStop()
+      platform.gameplayStart()
+      expect(sdk.lifecycle.gameStart).toHaveBeenCalledOnce()
+      expect(platform.adsAvailable).toBe(true)
+    })
+
+    it('forwards repeated pause and resume events once, including an early pause', async () => {
+      const { handlers } = install()
+      const platform = detect()
+      await platform.init()
+      handlers.resume()
+      handlers.pause()
+      const listener = vi.fn()
+      platform.onPause!(listener)
+      handlers.pause()
+      handlers.resume()
+      handlers.resume()
+      expect(listener.mock.calls).toEqual([[true], [false]])
+    })
+
+    it('mutes and unmutes on the Player sound events', async () => {
+      const { handlers } = install()
+      await detect().init()
+      handlers.soundOff()
+      expect(hostAudio.muted).toBe(true)
+      handlers.soundOn()
+      expect(hostAudio.muted).toBe(false)
+    })
+
+    it('rewards only an explicit success and never overlaps two requests', async () => {
+      const { sdk, handlers } = install()
+      const platform = detect()
+      await platform.init()
+      platform.loadingFinished()
+      await vi.advanceTimersByTimeAsync(0)
+      expect(await platform.showInterstitial()).toBe(true)
+      expect(await platform.showRewarded()).toBe(false)
+      sdk.ads.reward.mockRejectedValueOnce(new Error('blocked'))
+      expect(await platform.showRewarded()).toBe(false)
+      let finish = (_result: { success: boolean }) => {}
+      const slow = () => new Promise<{ success: boolean }>(resolve => { finish = resolve })
+      sdk.ads.reward.mockImplementationOnce(slow)
+      const watched = platform.showRewarded()
+      expect(await platform.showInterstitial()).toBe(false)
+      handlers.pause()
+      await vi.advanceTimersByTimeAsync(30000)
+      finish({ success: true })
+      expect(await watched).toBe(true)
+      // A request that never opens frees the board but still blocks the next ad.
+      sdk.ads.reward.mockImplementationOnce(slow)
+      const silent = platform.showRewarded()
+      await vi.advanceTimersByTimeAsync(config.loadTimeoutSec * 1000)
+      expect(await silent).toBe(false)
+      expect(platform.adsAvailable).toBe(false)
+      finish({ success: true })
+      await vi.advanceTimersByTimeAsync(0)
+      expect(platform.adsAvailable).toBe(true)
+    })
+
+    it('uses the Player language or English and survives a blocked SDK', async () => {
+      vi.stubGlobal('navigator', { language: 'ru-RU' })
+      const { sdk } = install()
+      const platform = detect()
+      await platform.init()
+      expect(platform.getLang()).toBe('pt-BR')
+      sdk.lang.mockReturnValue('fr')
+      expect(platform.getLang()).toBe('en')
+      delete window.GamePix
+      const offline = detect()
+      await offline.init()
+      offline.loadingFinished()
+      offline.gameplayStart()
+      expect(offline.getLang()).toBe('en')
+      expect(offline.adsAvailable).toBe(false)
+      expect(await offline.showRewarded()).toBe(false)
+    })
+
+    it('keeps the event journal out of the synced storage', () => {
+      const setItem = vi.fn()
+      vi.stubGlobal('localStorage', { getItem: () => null, setItem })
+      new Analytics('gamepix', () => ({ level: 1, difficulty: 'easy', moves: 0, duration_ms: 0, boosters_used: 0 }))
+        .track('session_start')
+      expect(setItem).not.toHaveBeenCalled()
+    })
+  })
+
   it('handles CrazyGames audio policy, language, ad errors and completion', async () => {
     window.CrazyGames = { SDK: {
       init: async () => {},
