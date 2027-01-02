@@ -22,6 +22,8 @@ function checkGamePixFiles(){
   const html=readFileSync(root+'/index.html','utf8')
   const order=['window.GamePixConfig','src="'+gamepixSDK+'"','type="module"'].map(part=>html.indexOf(part))
   assert(order[0]>0&&order[0]<order[1]&&order[1]<order[2])
+  assert.equal(html.match(/<title>[^<]*<\/title>/)[0],'<title>Lunovar</title>')
+  assert(html.indexOf('window.GamePixEarly')>order[1]&&html.indexOf('window.GamePixEarly')<order[2])
 }
 
 const out='artifacts/portals'
@@ -108,6 +110,9 @@ try{
         if(name!=='crazygames-full')assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('lunovar_save_v2')).sparks),3)
       }
       if(name==='gamepix'){
+        // The SDK looks in GamePix.on.<name>, then GamePix.<name>; the stub sent soundOff before the bundle loaded.
+        assert.deepEqual(await page.evaluate(()=>['pause','resume','soundOn','soundOff'].map(n=>typeof window.GamePix.on[n]+typeof window.GamePix[n])),Array(4).fill('functionfunction'))
+        assert.equal(await page.evaluate(()=>window.GamePixEarly),undefined)
         assert.deepEqual(await calls(),['manual',35,80,100,'ready','start','unavailable'])
         assert.equal(await page.evaluate(()=>localStorage.getItem('lunovar_events_v1')),null)
       }
