@@ -59,6 +59,8 @@ export class GamePush extends Local {
   private showing = false
   private opened?: () => void
   private abandon?: () => void
+  private earned?: () => void
+  private typed = false
   private settleTimer?: ReturnType<typeof setTimeout>
   private sounds = { all: false, sfx: false, music: false }
   private loadFailed = false
@@ -97,7 +99,12 @@ export class GamePush extends Local {
   private attach(gp: GP) {
     this.gp = gp
     this.adsAvailable = typeof gp.ads?.showFullscreen === 'function' && typeof gp.ads.showRewardedVideo === 'function'
-    notify(() => gp.on?.('pause', () => { this.sdkPaused = true; this.update() }))
+    notify(() => gp.on?.('pause', () => {
+      this.sdkPaused = true
+      this.update()
+      // A "resume" may be lost without any ad on screen as well.
+      if (typeof gp.isPaused === 'boolean') this.settle()
+    }))
     notify(() => gp.on?.('resume', () => { this.sdkPaused = false; this.update() }))
     const started = () => {
       this.adOpen = true
@@ -115,8 +122,16 @@ export class GamePush extends Local {
     if (this.sdkPaused) this.settle()
     // The plain "start" also belongs to formats the game never requests, so it counts only for its own break.
     notify(() => gp.ads?.on?.('start', () => { if (this.showing) started() }))
-    for (const name of ['fullscreen:start', 'rewarded:start']) notify(() => gp.ads?.on?.(name, started))
-    for (const name of ['close', 'fullscreen:close', 'rewarded:close']) notify(() => gp.ads?.on?.(name, closed))
+    for (const name of ['fullscreen:start', 'rewarded:start', 'preloader:start']) notify(() => gp.ads?.on?.(name, () => {
+      this.typed = true
+      // OK counts every interstitial, including one the platform started on its own.
+      if (name === 'fullscreen:start') this.lastFullscreen = performance.now()
+      started()
+    }))
+    for (const name of ['fullscreen:close', 'rewarded:close', 'preloader:close']) notify(() => gp.ads?.on?.(name, closed))
+    // The plain "close" may belong to another format: it ends a break only when the platform sends no typed events.
+    notify(() => gp.ads?.on?.('close', () => { if (this.showing && !this.typed) closed() }))
+    notify(() => gp.ads?.on?.('rewarded:reward', () => this.earned?.()))
     const sounds = gp.sounds
     const events = { mute: ['all', true], unmute: ['all', false], 'mute:sfx': ['sfx', true], 'unmute:sfx': ['sfx', false],
       'mute:music': ['music', true], 'unmute:music': ['music', false] } as const
@@ -180,6 +195,7 @@ export class GamePush extends Local {
     clearTimeout(this.adTimer)
     if (this.adOpen) this.lastAd = performance.now()
     this.adOpen = false
+    this.typed = false
     this.abandon?.()
     this.update()
     this.settle()
@@ -319,19 +335,21 @@ export class GamePush extends Local {
     this.showing = true
     this.adsAvailable = false
     return adResult(async (opened, done) => {
-      let started = false, tail: ReturnType<typeof setTimeout> | undefined
+      let started = false, earned = false, tail: ReturnType<typeof setTimeout> | undefined
       const release = () => {
         clearTimeout(tail)
         if (this.abandon === closed) this.abandon = undefined
         this.opened = undefined
+        this.earned = undefined
         this.showing = false
         this.adsAvailable = true
       }
-      // The ad has left the screen. If its promise stays silent, the game goes on without a reward.
+      // The ad has left the screen. If its promise stays silent, the reward depends on the SDK's own reward event.
       const closed = () => {
-        if (started) tail ??= setTimeout(() => { done(false); release() }, CLOSED_TAIL_MS)
+        if (started) tail ??= setTimeout(() => { done(earned); release() }, CLOSED_TAIL_MS)
       }
       this.abandon = closed
+      this.earned = () => { if (rewarded && started) earned = true }
       this.opened = () => {
         started = true
         if (!rewarded) this.lastFullscreen = performance.now()

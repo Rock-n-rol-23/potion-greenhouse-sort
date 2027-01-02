@@ -330,6 +330,66 @@ describe('GamePush', () => {
     expect(gp.ads.showFullscreen).not.toHaveBeenCalled()
   })
 
+  it('grants a watched reward from the reward event when the promise stays silent', async () => {
+    const { platform, ad } = await ready()
+    ad('rewarded:reward')
+    const request = platform.showRewarded()
+    ad('rewarded:reward')
+    ad('rewarded:start'); ad('rewarded:reward'); ad('rewarded:reward')
+    ad('rewarded:close', true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await request).toBe(true)
+    // An event left over from that video does not pay for the next one.
+    const next = platform.showRewarded()
+    ad('rewarded:start'); ad('rewarded:close', false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await next).toBe(false)
+  })
+
+  it('does not end an open video on a plain close of another format', async () => {
+    const { platform, gp, ad, paused } = await ready()
+    let finish: (value: unknown) => void = () => {}
+    gp.ads.showRewardedVideo.mockReturnValueOnce(new Promise(resolve => { finish = resolve }))
+    let settled = false
+    const request = platform.showRewarded().then(value => { settled = true; return value })
+    ad('rewarded:start'); ad('close', true)
+    await vi.advanceTimersByTimeAsync(10_000)
+    expect(settled).toBe(false)
+    expect(paused).toEqual([true])
+    finish(true)
+    expect(await request).toBe(true)
+    // A platform that sends only plain events still opens and closes the break.
+    const plain = platform.showRewarded()
+    ad('start'); ad('close', true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await plain).toBe(false)
+    expect(paused.filter(Boolean).length).toBe(paused.filter(state => !state).length)
+  })
+
+  it('counts an interstitial the platform started itself towards the OK interval', async () => {
+    const { platform, gp, ad } = await ready(sdk({ type: 'OK' }))
+    ad('fullscreen:start'); ad('fullscreen:close', true)
+    await vi.advanceTimersByTimeAsync(config.interstitialAfterRewardedSec * 1000 + 1000)
+    expect(await platform.showInterstitial()).toBe(false)
+    expect(gp.ads.showFullscreen).not.toHaveBeenCalled()
+    await vi.advanceTimersByTimeAsync(180_000)
+    gp.ads.showFullscreen.mockResolvedValueOnce(true)
+    expect(await platform.showInterstitial()).toBe(true)
+  })
+
+  it('releases a pause without an ad whose resume was lost and hears the next one', async () => {
+    const { paused, emit, gp } = await ready()
+    gp.isPaused = true
+    emit('pause')
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(paused).toEqual([true])
+    gp.isPaused = false
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(paused).toEqual([true, false])
+    emit('pause')
+    expect(paused).toEqual([true, false, true])
+  })
+
   it('keeps a hidden tab paused and releases a pause the SDK forgot', async () => {
     const { paused, emit, ad, gp } = await ready()
     page.hidden = true
