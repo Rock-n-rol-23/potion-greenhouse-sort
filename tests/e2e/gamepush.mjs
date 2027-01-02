@@ -229,7 +229,7 @@ try{
   {
     // 4. Every mirror is blocked: the game starts after the bounded wait and is playable.
     const {page,frame,errors,requests,save,loaded}=await open(640,360,{blocked:true})
-    assert(requests.length>=4&&loaded<9000,'started in '+loaded+' ms without the SDK')
+    assert(requests.length>=4&&loaded<5000,'started in '+loaded+' ms without the SDK')
     assert.equal(await frame.evaluate(()=>window.calls),undefined)
     await page.mouse.click(247,221)
     await page.mouse.click(393,221)

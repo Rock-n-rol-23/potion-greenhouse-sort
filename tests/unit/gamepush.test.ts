@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { newSave, SAVE_KEY, type SaveData } from '../../src/core/save'
 import { hostAudio, launchLanguage } from '../../src/platform/adapter'
 import { detect } from '../../src/platform/detect'
-import { GamePush } from '../../src/platform/gamepush'
+import { GamePush, INIT_MS } from '../../src/platform/gamepush'
 import { Ads } from '../../src/services/ads'
 import { AudioEngine } from '../../src/services/audio'
 import config from '../../src/config/ads.json'
@@ -120,7 +120,7 @@ describe('GamePush', () => {
     vi.stubGlobal('navigator', { language: 'ru-RU' })
     const blocked = new GamePush()
     const init = blocked.init()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(INIT_MS)
     await init
     expect(blocked.adsAvailable).toBe(false)
     expect(await blocked.showInterstitial()).toBe(false)
@@ -131,10 +131,24 @@ describe('GamePush', () => {
     await blocked.saveData(progress(3))
   })
 
+  it('does not hold a blocked SDK for five seconds', async () => {
+    vi.stubGlobal('window', { location: place, gpBridge: bridge })
+    const blocked = new GamePush()
+    let settled = false
+    const init = blocked.init().then(() => { settled = true })
+    await vi.advanceTimersByTimeAsync(INIT_MS - 1)
+    expect(settled).toBe(false)
+    expect(INIT_MS).toBeLessThan(5000)
+    await vi.advanceTimersByTimeAsync(1)
+    await init
+    expect(settled).toBe(true)
+    expect(blocked.adsAvailable).toBe(false)
+  })
+
   it('takes over an SDK that arrives after the game has started', async () => {
     const platform = new GamePush()
     const init = platform.init()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(INIT_MS)
     await init
     const languages: string[] = []
     platform.onLanguage(lang => languages.push(lang))
@@ -484,7 +498,7 @@ describe('GamePush', () => {
   it('takes a late empty cloud and the latest checkpoint goes there', async () => {
     const platform = new GamePush()
     const init = platform.init()
-    await vi.advanceTimersByTimeAsync(5000)
+    await vi.advanceTimersByTimeAsync(INIT_MS)
     await init
     expect(await platform.loadData()).toBeNull()
     await platform.saveData(progress(6))
