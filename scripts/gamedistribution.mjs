@@ -10,7 +10,7 @@ import {join, resolve} from 'node:path'
 export const SDK = 'https://html5.api.gamedistribution.com/main.min.js'
 export const PLACEHOLDER = 'GD_GAME_ID_NOT_SET'
 export const output = 'artifacts/builds/gamedistribution'
-const others = ['/sdk.js', 'vk-bridge@', 'crazygames-sdk-v3', 'poki-sdk.js', 'gamepix.sdk.js', 'onGPInit', 'gpBridge']
+const others = ['/sdk.js', 'vk-bridge@', 'crazygames-sdk-v3', 'poki-sdk.js', 'gamepix.sdk.js', 'onGPInit', 'gpBridge', 'gamemonetize']
 
 export function build() {
   const {gameId} = JSON.parse(readFileSync('src/config/gamedistribution.json','utf8'))

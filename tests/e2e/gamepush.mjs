@@ -21,7 +21,7 @@ const out='artifacts/portals', root='artifacts/builds/gamepush'
     'http://www.w3.org/2000/svg','http://www.pixijs.com/'])
   const urls=[...new Set(text.match(/(?:https?|wss?):\/\/[^\s"'`<>)\\]+/gi))].filter(url=>!inert.has(url))
   assert.deepEqual(urls,[],'the only addresses are the four SDK mirrors inside the loader')
-  assert(!/["'`]\/\/[\w-]+\.\w|reachGoal|__pgs|sendBeacon|window\.open|PokiSDK|YaGames|vkBridge|crazygames-sdk|GamePix|gdsdk|GD_OPTIONS/.test(text),'another SDK or a debug interface')
+  assert(!/["'`]\/\/[\w-]+\.\w|reachGoal|__pgs|sendBeacon|window\.open|PokiSDK|YaGames|vkBridge|crazygames-sdk|GamePix|gdsdk|GD_OPTIONS|gamemonetize|SDK_OPTIONS|gmBridge/.test(text),'another SDK or a debug interface')
   assert(!/(?:src|href)="(?:\/|https?:)/.test(html),'paths are relative')
   assert.equal(html.split('onGPInit').length,3)
   assert(html.indexOf('type="module"')<html.indexOf('onGPInit')&&html.trimEnd().endsWith('</script>\n</body></html>'),'the loader stands before </body>')
@@ -229,7 +229,7 @@ try{
   {
     // 4. Every mirror is blocked: the game starts after the bounded wait and is playable.
     const {page,frame,errors,requests,save,loaded}=await open(640,360,{blocked:true})
-    assert(requests.length>=4&&loaded<9000,'started in '+loaded+' ms without the SDK')
+    assert(requests.length>=4&&loaded<5000,'started in '+loaded+' ms without the SDK')
     assert.equal(await frame.evaluate(()=>window.calls),undefined)
     await page.mouse.click(247,221)
     await page.mouse.click(393,221)

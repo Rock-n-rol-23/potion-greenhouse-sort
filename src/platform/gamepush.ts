@@ -38,7 +38,7 @@ declare global {
 }
 
 export const FIELD = 'progress'   // Player field, created in the GamePush panel
-const INIT_MS = 5000              // the loader itself gives its mirrors 5 seconds
+export const INIT_MS = 3500
 const PLAYER_MS = 4000
 const SYNC_MS = 2000
 const STUCK_PAUSE_MS = 1000       // a pause the SDK no longer reports after an ad
