@@ -108,6 +108,13 @@ export class Game {
     if(gift){this.stats.track('streak_claim',{day:save.streak,...gift});this.persist()}
     this.applySettings()
     platform.onPause?.(paused=>{this.hostPaused=paused;this.sync()})
+    platform.onLanguage?.(lang=>{
+      const settings=this.save.settings
+      if(settings.lang===lang||(settings.languageChosen&&!platform.lockedLang))return
+      settings.lang=lang
+      if(platform.lockedLang)delete settings.languageChosen
+      this.applySettings();this.persist()
+    })
     if(save.level>3&&!preview){
       this.board=this.level.flasks
       this.colors=this.colorList()
@@ -446,6 +453,8 @@ export class Game {
     if(!this.ads.canReward(place,this.adKey))return
     const ok=await this.ad(()=>this.ads.reward(place,this.adKey))
     if(ok){apply();this.stats.track('rewarded_complete',{placement:place});this.persist()}
+    // GamePush asks for a message that no ad was found.
+    else if(import.meta.env.VITE_PLATFORM==='gamepush')this.say('Реклама не найдена','No ad found','Nenhum anúncio encontrado')
     else this.say('Бонус не получен','No bonus granted','Você não recebeu o bônus')
   }
   private async next(){
@@ -527,9 +536,9 @@ export class Game {
       case 'settings':this.open('settings');break
       case 'endless':if(this.atEnd){this.markPlay();this.start(endlessLevel(levels,this.nextBonus))}break
       case 'play':this.markPlay();this.start(levels[Math.min(levels.length,this.save.level)-1]);break
-      case 'lang':this.open('languages');break
+      case 'lang':if(!this.platform.lockedLang)this.open('languages');break
       case 'lang-ru':case 'lang-en':case 'lang-pt-BR':{
-        if(this.screen!=='languages')return
+        if(this.screen!=='languages'||this.platform.lockedLang)return
         const lang=supported(id.slice(5))!
         const settings=this.save.settings,previous=settings.lang
         if(previous!==lang||!settings.languageChosen){

@@ -71,6 +71,8 @@ function header(c:Ctx,g:Game,w:number,h:number,buttons:Buttons,hover?:string){
   coin(c,b,y,22,['#497176','#19404a','#112d37'])
   for(const dx of [-5,5])rect(c,b+dx-2.6,y-8,5.2,16,1.8,'#ffe9a7')
   buttons.pause={x:b,y,w:46,h:46}
+  // No switch where the portal fixes the language.
+  if(g.platform.lockedLang)return
   const lx=b-48
   coin(c,lx,y,19,['#625495','#392c68','#171630'])
   label(c,g.tr('RU','EN','PT'),lx,y,14,'#ffedbd',26,900)

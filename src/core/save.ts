@@ -105,7 +105,7 @@ export function chooseSave(local: unknown, cloud: unknown): SaveData | null {
 }
 
 // Select one complete checkpoint. Never add balances or combine reward flags.
-function prefer(a: SaveData | null, b: SaveData | null): SaveData | null {
+export function prefer(a: SaveData | null, b: SaveData | null): SaveData | null {
   if (!a || !b) return a ?? b
   const x = a.endlessLevel ?? a.level, y = b.endlessLevel ?? b.level
   if (x !== y) return x > y ? a : b
