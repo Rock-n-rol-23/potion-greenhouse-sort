@@ -22,6 +22,7 @@ function checkGamePixFiles(){
   const html=readFileSync(root+'/index.html','utf8')
   const order=['window.GamePixConfig','src="'+gamepixSDK+'"','type="module"'].map(part=>html.indexOf(part))
   assert(order[0]>0&&order[0]<order[1]&&order[1]<order[2])
+  assert.equal(html.match(/<title>[^<]*<\/title>/)[0],'<title>Lunovar</title>')
 }
 
 const out='artifacts/portals'

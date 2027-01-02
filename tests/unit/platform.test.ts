@@ -159,17 +159,27 @@ describe('Platform adapters', () => {
 
   describe('GamePix', () => {
     function install() {
-      const handlers: Record<string, () => void> = {}
+      type Slot = (() => void) | false
+      type Name = 'pause' | 'resume' | 'soundOn' | 'soundOff'
+      const slots = (): Record<Name, Slot> => ({ pause: false, resume: false, soundOn: false, soundOff: false })
+      const warnings: string[] = []
+      // The real SDK: every slot starts as false, GamePix.on.<name> wins over GamePix.<name>.
       const sdk = window.GamePix = {
         lang: vi.fn(() => 'pt'),
         lifecycle: { loading: vi.fn(), loaded: vi.fn(async () => {}), gameStart: vi.fn(() => true) },
-        events: { on: vi.fn((event: string, listener: () => void) => { handlers[event] = listener; return () => {} }) },
+        on: slots(),
+        ...slots(),
         ads: {
           interstitial: vi.fn(async (): Promise<{ success: boolean }> => ({ success: true })),
           reward: vi.fn(async (): Promise<{ success: boolean }> => ({ success: false }))
         }
       }
-      return { sdk, handlers }
+      const fire = (name: Name) => {
+        const declared = [sdk.on?.[name], sdk[name]].find(slot => typeof slot === 'function')
+        if (declared) declared(); else warnings.push(`GamePix.${name} has not been declared`)
+      }
+      const handlers = { pause: () => fire('pause'), resume: () => fire('resume'), soundOn: () => fire('soundOn'), soundOff: () => fire('soundOff') }
+      return { sdk, handlers, warnings }
     }
     beforeEach(() => { vi.stubEnv('VITE_PLATFORM', 'gamepix') })
 
@@ -216,6 +226,32 @@ describe('Platform adapters', () => {
       handlers.resume()
       handlers.resume()
       expect(listener.mock.calls).toEqual([[true], [false]])
+    })
+
+    it('declares pause, resume, soundOn and soundOff where the SDK looks for them', async () => {
+      const { sdk, handlers, warnings } = install()
+      handlers.soundOff()
+      expect(warnings).toEqual(['GamePix.soundOff has not been declared'])
+      const listener = vi.fn()
+      const platform = detect()
+      await platform.init()
+      platform.onPause!(listener)
+      for (const name of ['pause', 'resume', 'soundOn', 'soundOff'] as const) {
+        expect(sdk.on[name]).toBeTypeOf('function')
+        expect(sdk[name]).toBe(sdk.on[name])
+      }
+      handlers.pause(); handlers.soundOff(); handlers.resume(); handlers.soundOn()
+      expect(warnings).toHaveLength(1)
+      expect(listener.mock.calls).toEqual([[true], [false]])
+      expect(hostAudio.muted).toBe(false)
+      // An SDK without the `on` object still gets its handlers.
+      const bare = install().sdk as unknown as { on?: { soundOff: unknown }, soundOff: () => void }
+      delete bare.on
+      await detect().init()
+      expect((window.GamePix?.on ?? {}).soundOff).toBeTypeOf('function')
+      bare.soundOff()
+      expect(hostAudio.muted).toBe(true)
+      hostAudio.set(false)
     })
 
     it('mutes and unmutes on the Player sound events', async () => {

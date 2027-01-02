@@ -3,14 +3,16 @@ import { adResult, attempt, hostAudio, notify } from './adapter'
 import { Local } from './local'
 
 interface AdResponse { success: boolean, message?: string }
-interface GamePixSDK {
+type Signal = 'pause' | 'resume' | 'soundOn' | 'soundOff'
+type Handlers = Partial<Record<Signal, (() => void) | false>>
+interface GamePixSDK extends Handlers {
   lang(): string
   lifecycle: {
     loading(percent: number): void
     loaded(): Promise<unknown>
     gameStart(): boolean
   }
-  events: { on(event: 'pause' | 'resume' | 'soundOn' | 'soundOff', listener: () => void): () => void }
+  on?: Handlers
   ads: { interstitial(): Promise<AdResponse>, reward(): Promise<AdResponse> }
 }
 
@@ -32,10 +34,18 @@ export class GamePix extends Local {
 
   async init() {
     const sdk = this.sdk = window.GamePix
-    notify(() => sdk?.events.on('pause', () => { this.opened?.(); this.pause(true) }))
-    notify(() => sdk?.events.on('resume', () => this.pause(false)))
-    notify(() => sdk?.events.on('soundOff', () => hostAudio.set(true)))
-    notify(() => sdk?.events.on('soundOn', () => hostAudio.set(false)))
+    // The SDK calls GamePix.on.<name>, or GamePix.<name> when that is not a function, and logs
+    // "has not been declared" when neither is. events.on fires alongside them, so it stays unused.
+    const handlers: Record<Signal, () => void> = {
+      pause: () => { this.opened?.(); this.pause(true) },
+      resume: () => this.pause(false),
+      soundOff: () => hostAudio.set(true),
+      soundOn: () => hostAudio.set(false)
+    }
+    if (sdk) for (const name of Object.keys(handlers) as Signal[]) {
+      notify(() => { (sdk.on ||= {})[name] = handlers[name] })
+      notify(() => { sdk[name] = handlers[name] })
+    }
     this.loading(35)
   }
 
