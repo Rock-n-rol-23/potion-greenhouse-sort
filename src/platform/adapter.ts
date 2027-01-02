@@ -2,7 +2,7 @@ import { supported, type Language } from '../core/language'
 import type { SaveData } from '../core/save'
 import config from '../config/ads.json'
 
-export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'local'
+export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'local' | 'gamedistribution'
 
 export interface PlatformAdapter {
   readonly id: PlatformId

@@ -17,6 +17,8 @@
     "validate":"node scripts/run.mjs tools/validate-levels.ts",
     "e2e":"node tests/e2e/play.mjs",
     "matrix":"node tests/e2e/matrix.mjs",
+    "build:gamedistribution":"node scripts/gamedistribution.mjs",
+    "test:gamedistribution":"node tests/e2e/gamedistribution.mjs",
     "build:portals":"node scripts/portals.mjs",
     "test:portals":"node tests/e2e/portals.mjs",
     "media":"node scripts/media.mjs"
