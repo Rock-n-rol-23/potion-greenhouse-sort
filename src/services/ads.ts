@@ -53,7 +53,8 @@ export class Ads {
 
   canReward(placement: Placement, key: string | number = '') {
     const count = this.counts.get(scope(placement, key)) ?? 0
-    return this.available && !this.busy && count < limits[placement]
+    const ready = this.demo || (this.platform.rewardedAvailable ?? this.platform.adsAvailable)
+    return ready && !this.busy && count < limits[placement]
   }
 
   async reward(placement: Placement, key: string | number = '') {

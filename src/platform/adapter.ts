@@ -2,13 +2,15 @@ import { supported, type Language } from '../core/language'
 import type { SaveData } from '../core/save'
 import config from '../config/ads.json'
 
-export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'gamepix' | 'local' | 'gamedistribution'
+export type PlatformId = 'poki' | 'yandex' | 'crazygames' | 'vk' | 'gamepix' | 'local' | 'gamedistribution' | 'gamemonetize'
 
 export interface PlatformAdapter {
   readonly id: PlatformId
   readonly managesSaves?: boolean
   readonly purchasesEnabled: boolean
   readonly adsAvailable: boolean
+  // Set by a platform whose SDK reports rewarded ads separately from interstitials.
+  readonly rewardedAvailable?: boolean
   init(): Promise<void>
   loadingFinished(): void
   gameplayStart(): void
