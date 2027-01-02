@@ -49,8 +49,10 @@ npm run dev
 | `npm run gen:levels` | Пересборка `src/config/levels.json` по фиксированным seed |
 | `npm run build` | Сборка в `dist/` с относительными путями ресурсов |
 | `npm run preview` | Локальная раздача собранной версии |
-| `npm run build:portals` | Создание и проверка восьми ZIP в `artifacts/kits/` |
+| `npm run build:portals` | Создание и проверка девяти ZIP в `artifacts/kits/` |
 | `npm run build:gamepix` | Только GamePix: `artifacts/builds/gamepix/` и `artifacts/kits/gamepix.zip` |
+| `npm run build:gamepush` | Только GamePush: `artifacts/builds/gamepush/` и `artifacts/kits/gamepush.zip`. Нужны `GAMEPUSH_PROJECT_ID` и `GAMEPUSH_PUBLIC_TOKEN`, см. [docs/GAMEPUSH.md](docs/GAMEPUSH.md) |
+| `npm run test:gamepush` | Chrome на сборке GamePush с тестовым SDK, пять размеров экрана |
 | `npm run build:gamemonetize` | Только GameMonetize: `artifacts/builds/gamemonetize/` и `artifacts/kits/gamemonetize.zip`. Идентификатор игры в `GAMEMONETIZE_GAME_ID`, без него `gamemonetize-NO-ID.zip`. [Подробности](docs/GAMEMONETIZE.md) |
 | `npm run test:gamemonetize` | Chrome на сборке GameMonetize в iframe с тестовым SDK, компьютер и телефон |
 | `npm run test:portals` | Chrome на семи собранных версиях с тестовыми SDK |

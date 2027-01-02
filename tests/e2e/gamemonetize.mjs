@@ -78,7 +78,7 @@ if(env)process.env.VITE_PLATFORM=env
   const text=readdirSync(reference,{recursive:true}).map(file=>join(reference,file)).filter(file=>statSync(file).isFile())
     .map(file=>readFileSync(file,'utf8')).join('\n')
   // (The older Poki, CrazyGames, VK and Yandex adapters stay in it as test adapters that never fetch their SDK.)
-  assert(!/gamemonetize|SDK_OPTIONS|gmBridge|GD_OPTIONS|gamedistribution|gamepix\.sdk|preconnect|dns-prefetch/i.test(text),
+  assert(!/gamemonetize|SDK_OPTIONS|gmBridge|GD_OPTIONS|gamedistribution|gamepix\.sdk|onGPInit|gpBridge|gamepush|preconnect|dns-prefetch/i.test(text),
     'the plain build mentions GameMonetize or another build-only SDK')
 }
 const server=await preview({build:{outDir:output},preview:{host:'127.0.0.1',port:4187,open:false}})

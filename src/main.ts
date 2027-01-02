@@ -26,6 +26,8 @@ const debug=params.get('debug')==='1'
 const lang=launchLanguage(platform,saved?.settings,preview||debug?params.get('lang'):null)
 const save=saved??newSave(lang)
 save.settings.lang=lang
+// A language the portal imposes is not the player's choice.
+if(platform.lockedLang)delete save.settings.languageChosen
 if(preview)save.level=selected
 const game=new Game(platform,save,preview)
 if(!preview&&!platform.managesSaves) {
