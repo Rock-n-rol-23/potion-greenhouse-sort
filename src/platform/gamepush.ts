@@ -11,6 +11,7 @@ interface GP {
   isPaused?: boolean
   platform?: { type?: string, tag?: string }
   player?: {
+    on?: Listen
     ready?: Promise<unknown>
     get(field: string): unknown
     set(field: string, value: string): void
@@ -42,6 +43,9 @@ export const INIT_MS = 3500
 const PLAYER_MS = 4000
 const SYNC_MS = 2000
 const STUCK_PAUSE_MS = 1000       // a pause the SDK no longer reports after an ad
+const CLOSED_TAIL_MS = 3000       // the ad is closed, but its promise has not settled
+const SYNC_RETRY_MS = 15_000
+const SYNC_RETRIES = 3
 const OK_INTERVAL_MS = 180_000    // OK: one interstitial in three minutes
 // Pikabu has no code of its own in gp.platform.type, see pikabu() below.
 const RUSSIAN = ['VK', 'OK', 'VK_PLAY', 'MOI_MIR', 'SMARTMARKET', 'FOTOSTRANA', 'BEELINE', 'RUSTORE']
@@ -54,6 +58,12 @@ export class GamePush extends Local {
   private paused = false
   private showing = false
   private opened?: () => void
+  private abandon?: () => void
+  private settleTimer?: ReturnType<typeof setTimeout>
+  private sounds = { all: false, sfx: false, music: false }
+  private loadFailed = false
+  private syncFailed = false
+  private retries = 0
   private lastFullscreen = -Infinity
   private lastAd = -Infinity
   private adTimer?: ReturnType<typeof setTimeout>
@@ -108,13 +118,15 @@ export class GamePush extends Local {
     for (const name of ['fullscreen:start', 'rewarded:start']) notify(() => gp.ads?.on?.(name, started))
     for (const name of ['close', 'fullscreen:close', 'rewarded:close']) notify(() => gp.ads?.on?.(name, closed))
     const sounds = gp.sounds
-    const state = { all: sounds?.isMuted === true, sfx: sounds?.isSFXMuted === true, music: sounds?.isMusicMuted === true }
-    const audio = () => { hostAudio.set(state.all); hostAudio.channels(state.sfx, state.music) }
     const events = { mute: ['all', true], unmute: ['all', false], 'mute:sfx': ['sfx', true], 'unmute:sfx': ['sfx', false],
       'mute:music': ['music', true], 'unmute:music': ['music', false] } as const
     for (const [name, [channel, muted]] of Object.entries(events))
-      notify(() => sounds?.on?.(name, () => { state[channel] = muted; audio() }))
-    audio()
+      notify(() => sounds?.on?.(name, () => { this.sounds[channel] = muted; this.audio() }))
+    this.readSounds()
+    this.audio()
+    // The SDK reports a failed profile load or sync through these events.
+    notify(() => gp.player?.on?.('load', ok => { this.loadFailed = ok === false }))
+    notify(() => gp.player?.on?.('sync', ok => { if (ok === false) this.syncFailed = true }))
     globalThis.document?.addEventListener?.('visibilitychange', () => {
       if (document.hidden) this.flush()
       else this.settle()
@@ -168,15 +180,34 @@ export class GamePush extends Local {
     clearTimeout(this.adTimer)
     if (this.adOpen) this.lastAd = performance.now()
     this.adOpen = false
+    this.abandon?.()
     this.update()
     this.settle()
+  }
+
+  private readSounds() {
+    const sounds = this.gp?.sounds
+    if (typeof sounds?.isMuted === 'boolean') this.sounds.all = sounds.isMuted
+    if (typeof sounds?.isSFXMuted === 'boolean') this.sounds.sfx = sounds.isSFXMuted
+    if (typeof sounds?.isMusicMuted === 'boolean') this.sounds.music = sounds.isMusicMuted
+  }
+
+  private audio() {
+    const { all, sfx, music } = this.sounds
+    if (hostAudio.muted !== all) hostAudio.set(all)
+    if (hostAudio.sfx !== sfx || hostAudio.music !== music) hostAudio.channels(sfx, music)
   }
 
   // "resume" normally follows an ad or a return to the tab. If it did not and the SDK
   // no longer reports a pause, the board must not stay locked.
   private settle() {
-    setTimeout(() => {
-      if (!this.sdkPaused || this.adOpen || globalThis.document?.hidden || this.gp?.isPaused === true) return
+    clearTimeout(this.settleTimer)
+    this.settleTimer = setTimeout(() => {
+      // A sound event may have been lost together with "resume".
+      this.readSounds()
+      this.audio()
+      if (!this.sdkPaused || this.adOpen || globalThis.document?.hidden) return
+      if (this.gp?.isPaused === true) { this.settle(); return }
       this.sdkPaused = false
       this.update()
     }, STUCK_PAUSE_MS)
@@ -211,7 +242,7 @@ export class GamePush extends Local {
       void ready.then(ok => { if (ok) void this.readCloud(gp, true) })
       return null
     }
-    if (!await ready) return null
+    if (!await ready || this.loadFailed) return null
     let raw: unknown
     // A field that cannot be read is not an empty field: leave it alone.
     try { raw = player.get(FIELD) } catch { return null }
@@ -257,7 +288,21 @@ export class GamePush extends Local {
     if (this.syncTimer === undefined) return
     clearTimeout(this.syncTimer)
     this.syncTimer = undefined
-    notify(() => this.gp?.player?.sync())
+    const player = this.gp?.player
+    if (!player) return
+    this.syncFailed = false
+    const failed = () => {
+      // The field already holds the latest checkpoint: only the upload is repeated.
+      if (this.syncTimer !== undefined || this.retries >= SYNC_RETRIES) return
+      this.retries++
+      this.syncTimer = setTimeout(() => this.flush(), SYNC_RETRY_MS)
+    }
+    try {
+      Promise.resolve(player.sync()).then(result => {
+        if (result === false || this.syncFailed) failed()
+        else this.retries = 0
+      }, failed)
+    } catch { failed() }
   }
 
   private show(rewarded: boolean) {
@@ -274,7 +319,19 @@ export class GamePush extends Local {
     this.showing = true
     this.adsAvailable = false
     return adResult(async (opened, done) => {
-      let started = false
+      let started = false, tail: ReturnType<typeof setTimeout> | undefined
+      const release = () => {
+        clearTimeout(tail)
+        if (this.abandon === closed) this.abandon = undefined
+        this.opened = undefined
+        this.showing = false
+        this.adsAvailable = true
+      }
+      // The ad has left the screen. If its promise stays silent, the game goes on without a reward.
+      const closed = () => {
+        if (started) tail ??= setTimeout(() => { done(false); release() }, CLOSED_TAIL_MS)
+      }
+      this.abandon = closed
       this.opened = () => {
         started = true
         if (!rewarded) this.lastFullscreen = performance.now()
@@ -289,9 +346,7 @@ export class GamePush extends Local {
         // A reward needs an explicit confirmation. showFullscreen documents no result.
         done(result === true || (!rewarded && result !== false && started))
       } finally {
-        this.opened = undefined
-        this.showing = false
-        this.adsAvailable = true
+        release()
         this.adClosed()
       }
     })

@@ -18,16 +18,16 @@ function emitter() {
 
 // Stand-in for the object the SDK passes to onGPInit.
 function sdk(options: { type?: string, tag?: string, language?: string, progress?: unknown, ready?: Promise<unknown> } = {}) {
-  const main = emitter(), ads = emitter(), sounds = emitter()
+  const main = emitter(), ads = emitter(), sounds = emitter(), players = emitter()
   const fields: Record<string, unknown> = { progress: options.progress ?? '' }
   const gp = {
     language: options.language ?? 'en', isPaused: false,
     platform: { type: options.type ?? 'CUSTOM', tag: options.tag ?? '' },
     player: {
-      ready: options.ready ?? Promise.resolve(),
+      ready: options.ready ?? Promise.resolve(), on: players.on,
       get: vi.fn((field: string) => fields[field]),
       set: vi.fn((field: string, value: string) => { fields[field] = value }),
-      sync: vi.fn(async () => {})
+      sync: vi.fn(async (): Promise<unknown> => undefined)
     },
     ads: {
       isFullscreenAvailable: true, isRewardedAvailable: true, on: ads.on,
@@ -38,7 +38,7 @@ function sdk(options: { type?: string, tag?: string, language?: string, progress
     on: main.on,
     gameStart: vi.fn(), gameplayStart: vi.fn(), gameplayStop: vi.fn()
   }
-  return { gp, fields, emit: main.emit, ad: ads.emit, sound: sounds.emit }
+  return { gp, fields, emit: main.emit, ad: ads.emit, sound: sounds.emit, player: players.emit }
 }
 type Sdk = ReturnType<typeof sdk>
 
@@ -218,6 +218,27 @@ describe('GamePush', () => {
     expect(platform.adsAvailable).toBe(true)
   })
 
+  it('lets the game go on when an ad closes but its promise never settles', async () => {
+    const { platform, gp, ad, paused } = await ready()
+    const request = platform.showRewarded()
+    ad('rewarded:start')
+    ad('rewarded:close', true); ad('close', true)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(await request).toBe(false)
+    expect(paused).toEqual([true, false])
+    expect(platform.adsAvailable).toBe(true)
+    gp.ads.showRewardedVideo.mockResolvedValueOnce(true)
+    expect(await platform.showRewarded()).toBe(true)
+    // The close event is lost too: the playback limit ends the break.
+    const second = platform.showRewarded()
+    ad('rewarded:start')
+    await vi.advanceTimersByTimeAsync(config.playbackTimeoutSec * 1000)
+    expect(await second).toBe(false)
+    await vi.advanceTimersByTimeAsync(3000)
+    expect(platform.adsAvailable).toBe(true)
+    expect(paused).toEqual([true, false, true, false])
+  })
+
   it('grants a reward only after the SDK confirms it, exactly once', async () => {
     const { platform, gp, ad } = await ready()
     const ads = new Ads(platform, async () => false)
@@ -331,6 +352,23 @@ describe('GamePush', () => {
     expect(paused).toEqual([true, false, true])
     await vi.advanceTimersByTimeAsync(1000)
     expect(paused).toEqual([true, false, true, false])
+  })
+
+  it('keeps checking a pause the SDK still reports and corrects a lost sound event', async () => {
+    const { paused, emit, ad, gp, sound } = await ready()
+    gp.isPaused = true
+    gp.sounds.isMuted = true
+    emit('pause'); sound('mute')
+    ad('close', false)
+    await vi.advanceTimersByTimeAsync(5000)
+    expect(paused).toEqual([true])
+    expect(hostAudio.muted).toBe(true)
+    // Both "resume" and "unmute" are lost; the state of the SDK is what counts.
+    gp.isPaused = false
+    gp.sounds.isMuted = false
+    await vi.advanceTimersByTimeAsync(1000)
+    expect(paused).toEqual([true, false])
+    expect(hostAudio.muted).toBe(false)
   })
 
   it('follows the sound switches of the platform', async () => {
@@ -506,6 +544,25 @@ describe('GamePush', () => {
     bridge.ready!(gp)
     await vi.advanceTimersByTimeAsync(0)
     expect(JSON.parse(fields.progress as string).level).toBe(6)
+  })
+
+  it('does not take a profile that failed to load for an empty one and repeats a failed sync', async () => {
+    const failed = await ready()
+    failed.player('load', false)
+    expect(await failed.platform.loadData()).toBeNull()
+    await failed.platform.saveData(progress(5))
+    expect(failed.gp.player.set).not.toHaveBeenCalled()
+
+    const { platform, gp, player } = await ready()
+    await platform.loadData()
+    gp.player.sync.mockImplementationOnce(async () => { player('sync', false) })
+    await platform.saveData(progress(2))
+    await vi.advanceTimersByTimeAsync(2000)
+    expect(gp.player.sync).toHaveBeenCalledOnce()
+    await vi.advanceTimersByTimeAsync(15_000)
+    expect(gp.player.sync).toHaveBeenCalledTimes(2)
+    await vi.advanceTimersByTimeAsync(60_000)
+    expect(gp.player.sync).toHaveBeenCalledTimes(2)
   })
 
   it('keeps the game running when the cloud fails', async () => {
