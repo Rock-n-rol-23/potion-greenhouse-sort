@@ -13,11 +13,13 @@ interface GamePixSDK extends Handlers {
     gameStart(): boolean
   }
   on?: Handlers
+  // Fires together with the declared handlers, so the game does not subscribe.
+  events?: { on(event: Signal, listener: () => void): () => void }
   ads: { interstitial(): Promise<AdResponse>, reward(): Promise<AdResponse> }
 }
 
 declare global {
-  interface Window { GamePix?: GamePixSDK }
+  interface Window { GamePix?: GamePixSDK, GamePixEarly?: Signal[] }
 }
 
 // The SDK is a blocking tag in index.html: it has to sync localStorage before the game reads it.
@@ -46,6 +48,10 @@ export class GamePix extends Local {
       notify(() => { (sdk.on ||= {})[name] = handlers[name] })
       notify(() => { sdk[name] = handlers[name] })
     }
+    // Signals that arrived before this bundle, kept by the inline script in vite.config.ts.
+    const early = window.GamePixEarly ?? []
+    delete window.GamePixEarly
+    for (const name of early) notify(() => handlers[name]?.())
     this.loading(35)
   }
 

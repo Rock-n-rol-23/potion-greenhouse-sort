@@ -169,6 +169,8 @@ describe('Platform adapters', () => {
         lifecycle: { loading: vi.fn(), loaded: vi.fn(async () => {}), gameStart: vi.fn(() => true) },
         on: slots(),
         ...slots(),
+        // Fires together with the declared handlers in the real SDK, so the game must not subscribe.
+        events: { on: vi.fn(() => () => {}) },
         ads: {
           interstitial: vi.fn(async (): Promise<{ success: boolean }> => ({ success: true })),
           reward: vi.fn(async (): Promise<{ success: boolean }> => ({ success: false }))
@@ -240,6 +242,7 @@ describe('Platform adapters', () => {
         expect(sdk.on[name]).toBeTypeOf('function')
         expect(sdk[name]).toBe(sdk.on[name])
       }
+      expect(sdk.events.on).not.toHaveBeenCalled()
       handlers.pause(); handlers.soundOff(); handlers.resume(); handlers.soundOn()
       expect(warnings).toHaveLength(1)
       expect(listener.mock.calls).toEqual([[true], [false]])
@@ -251,6 +254,19 @@ describe('Platform adapters', () => {
       expect((window.GamePix?.on ?? {}).soundOff).toBeTypeOf('function')
       bare.soundOff()
       expect(hostAudio.muted).toBe(true)
+      hostAudio.set(false)
+    })
+
+    it('replays the signals that arrived before the game bundle', async () => {
+      install()
+      window.GamePixEarly = ['soundOff', 'pause', 'resume', 'pause']
+      const listener = vi.fn()
+      const platform = detect()
+      await platform.init()
+      platform.onPause!(listener)
+      expect(hostAudio.muted).toBe(true)
+      expect(listener.mock.calls).toEqual([[true]])
+      expect(window.GamePixEarly).toBeUndefined()
       hostAudio.set(false)
     })
 
