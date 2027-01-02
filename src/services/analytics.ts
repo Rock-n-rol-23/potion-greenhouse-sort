@@ -58,6 +58,8 @@ function randomId() {
 }
 
 function browserStorage(platform: PlatformId) {
+  // GamePix syncs localStorage with the Player. Keep the journal in memory there.
+  if (import.meta.env.VITE_PLATFORM === 'gamepix') return
   try {
     // The CrazyGames Data module must own account storage. Keep diagnostics
     // for that session in memory rather than syncing a log to its servers.

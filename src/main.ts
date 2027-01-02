@@ -34,8 +34,11 @@ if(!preview&&!platform.managesSaves) {
 }
 document.querySelector('#stage')!.appendChild(app.canvas)
 const scene=new Scene(app,game)
-window.addEventListener('blur',()=>game.focus(false))
-window.addEventListener('focus',()=>game.focus(true))
+// GamePix only allows a pause through its SDK or the Page Visibility API.
+if(import.meta.env.VITE_PLATFORM!=='gamepix'){
+  window.addEventListener('blur',()=>game.focus(false))
+  window.addEventListener('focus',()=>game.focus(true))
+}
 document.addEventListener('visibilitychange',()=>game.focus(!document.hidden))
 if(!import.meta.env.VITE_PLATFORM&&debug){
   Object.assign(window,{__pgs:{

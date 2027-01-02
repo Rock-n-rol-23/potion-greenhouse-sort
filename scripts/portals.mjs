@@ -9,11 +9,15 @@ const platforms = [
   ['crazygames-basic', 'crazygames', 'crazygames-sdk-v3'],
   ['crazygames-full', 'crazygames', 'crazygames-sdk-v3'],
   ['poki', 'poki', 'poki-sdk.js'],
+  ['gamepix', 'gamepix', 'gamepix.sdk.js'],
   ['itch', 'itch', '']
 ]
+const only = process.argv[2]
+assert(!only || platforms.some(([name]) => name===only),'Unknown portal '+only)
 
 mkdirSync('artifacts/kits',{recursive:true})
 for(const [name, platform, signature] of platforms) {
+  if(only && name!==only) continue
   const output = 'artifacts/builds/'+name
   const zip = resolve('artifacts/kits/'+name+'.zip')
   execFileSync(process.execPath, ['node_modules/vite/bin/vite.js','build','--outDir',output,'--emptyOutDir','--logLevel','error'],{

@@ -1,5 +1,6 @@
 import type { PlatformAdapter } from './adapter'
 import { CrazyGames } from './crazygames'
+import { GamePix } from './gamepix'
 import { GameDistribution } from './gamedistribution'
 import { VK } from './vk'
 import { Local } from './local'
@@ -7,6 +8,7 @@ import { Poki } from './poki'
 import { Yandex } from './yandex'
 
 export function detect(): PlatformAdapter {
+  if (import.meta.env.VITE_PLATFORM === 'gamepix') return new GamePix()
   // Compile-time check: only the dedicated archive keeps this adapter in the bundle.
   if (import.meta.env.VITE_PLATFORM === 'gamedistribution') return new GameDistribution()
   const selected = new URLSearchParams(window.location.search).get('platform')
